@@ -147,6 +147,16 @@ def profiles():
     fig, axes = plt.subplots(2, 2, figsize=(6.55, 4.93))
     fig.subplots_adjust(left=.104, right=.974, top=.84, bottom=.103, wspace=.325, hspace=.70)
     archive = "XAS_XES_NMR_with_different_FWHM"
+    preedge = []
+    zoom = axes[1, 0].inset_axes([.543, .404, .426, .47])
+    zoom.set(xlim=(547.25, 548.10), ylim=(.088, .149),
+             xticks=[547.4, 547.9], yticks=[.10, .14])
+    zoom.tick_params(labelsize=6.4, pad=1.5, length=2)
+    zoom.set_title("Pre-edge", fontsize=7.6, pad=2)
+    for spine in zoom.spines.values():
+        spine.set_visible(True)
+        spine.set_color("#8997a1")
+        spine.set_linewidth(.45)
     prefix = "_equilibrium_325K_hotspot_symmetry_asymmetry_"
     specs = [("1H", "NMR"+prefix+"1H_FWHM_05", (15, 31), .22, (16, 30), "(a)  Proton shielding"),
              ("17O", "NMR"+prefix+"17O_FWHM_2", (180, 300), .04, (195, 290), "(b)  Oxygen shielding"),
@@ -167,6 +177,15 @@ def profiles():
             pitch = (xr[1]-xr[0])/(frame[1][1]-frame[1][0])
             gap = np.where(np.diff(x) > 3.1 * pitch)[0] + 1
             assert abs(np.diff(y)[np.diff(x) < 1.1 * pitch]).max() < .045 * top
+            if kind == "XAS":
+                # Heights on the common plot scale. Do not integrate across hidden traces.
+                first = (x >= 547.2) & (x <= 548.2)
+                second = (x >= 549) & (x <= 550.1)
+                k, h = [np.flatnonzero(m)[np.argmax(y[m])] for m in (first, second)]
+                assert max(x[k] - x[k-1], x[k+1] - x[k]) < 1.1 * pitch
+                preedge.append([state, x[k], y[k], x[h], y[h], y[k]/y[h]])
+                zoom.plot(np.insert(x, gap, np.nan), np.insert(y, gap, np.nan), color=colors[i],
+                          ls="-" if i != 2 else (0, (3, 1.2)), lw=1.1)
             a.plot(np.insert(x, gap, np.nan), np.insert(y, gap, np.nan), color=colors[i],
                    ls="-" if i != 2 else (0, (3, 1.2)), lw=1.23, label=state)
         a.set(xlim=limits, ylim=(0, top*.98),
@@ -181,6 +200,7 @@ def profiles():
         a.set_ylabel("Intensity (a.u.)")
     fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3, handlelength=2.4)
     export("profiles_325K", "observable state coordinate ordinate", rows)
+    export("preedge_325K", "state first_eV first_au main_eV main_au ratio", preedge)
     save(fig, "profiles")
 
 

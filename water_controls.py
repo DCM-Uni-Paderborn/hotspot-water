@@ -288,7 +288,7 @@ def stretch_transient():
 
 
 def spectral_resolution(spectra):
-    results = []
+    results, low_energy = [], []
     for kind, lo, hi in [("XAS", 548.5, 554), ("XES", 533.9, 535.5)]:
         x = spectra[kind, 0][0]
         dx = x[1] - x[0]
@@ -306,10 +306,20 @@ def spectral_resolution(spectra):
                 y /= np.trapezoid(y, x)
                 area = np.trapezoid(y[sel], x[sel])
                 peak = np.max(y[sel])
+                if kind == "XAS" and fwhm <= .8 and j:
+                    # At larger widths the first peak merges into the shoulder.
+                    window = (x >= 547.2) & (x <= 548.2)
+                    index = np.flatnonzero(window)[np.argmax(y[window])]
+                    assert y[index-1] < y[index] and y[index+1] < y[index]
+                    low = x <= 548.5
+                    low_energy.append([fwhm, label, x[index], y[index], y[index]/peak,
+                                       np.trapezoid(y[low], x[low])])
                 if j == 0:
                     ref_area, ref_peak = area, peak
                 results.append([kind, fwhm, label, area, peak, 100 * (area - ref_area),
                                 100 * (peak / ref_peak - 1)])
+    export("preedge_auxiliary", "fwhm_eV state maximum_eV peak_per_eV ratio low_fraction",
+           low_energy)
     export("spectral_resolution", "signal fwhm_eV state fraction height delta_pp delta_height_pct",
            results)
 

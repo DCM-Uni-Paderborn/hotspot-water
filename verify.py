@@ -66,9 +66,21 @@ perp, = [r for r in rows(results / "shielding_bounds.csv")
          if r["reference"] == "S" and r["other"] == "A" and r["quantity"] == "perp"]
 assert float(perp["rounding_cap_ppm"]) < .024
 np.testing.assert_allclose(float(perp["difference_ppm"]), -.133)
+first = rows(controls / "preedge_325K.csv")
+assert [r["state"] for r in first] == ["325 K", "S", "A"]
+np.testing.assert_allclose([float(r["ratio"]) for r in first], [.404, .370, .383], atol=.0005)
+eq, s, a = [float(r["first_au"]) for r in first]
+assert s < a < eq and .03 < a/s - 1 < .035
+aux = rows(controls / "preedge_auxiliary.csv")
+for width, contrast in [(.1, 3.7), (.5, 1.3), (.8, .2)]:
+    s, a = [r for r in aux if float(r["fwhm_eV"]) == width]
+    assert (s["state"], a["state"]) == ("S", "A")
+    assert float(a["low_fraction"]) < float(s["low_fraction"])
+    np.testing.assert_allclose(100 * (float(a["peak_per_eV"])/float(s["peak_per_eV"]) - 1),
+                               contrast, atol=.05)
 resolution = rows(controls / "spectral_resolution.csv")
 for kind, limit in [("XAS", 1.), ("XES", .15)]:
     changes = [abs(float(r["delta_pp"])) for r in resolution if r["signal"] == kind]
     assert len(changes) == 12 and max(changes) < limit
 print("Verified 13 graphical components, energy and coordination contrasts, survival integrals,")
-print("oxygen motion, librational sensitivity, shielding bound and spectral windows.")
+print("oxygen motion, librational sensitivity, shielding bound, pre-edge and spectral windows.")

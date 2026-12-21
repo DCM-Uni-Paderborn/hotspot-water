@@ -62,9 +62,23 @@ not new statistical estimates obtained from plot pixels.
 | Fig. 3a,b,d, Tables S3–S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `restricted_means.csv`. C: `exchange.pdf` |
 | Fig. 3c, Fig. S3 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
 | Fig. S4 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
-| Fig. 4 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `profiles.pdf`, `profiles_325K.csv` |
+| Fig. 4 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
 | Fig. S5 and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics. The population-only bound also uses Table S2. It assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
-| Fig. S6, Table S11 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv` |
+| Fig. S6, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv` |
+
+### Oxygen K-edge pre-edge
+
+Figure 4c enlarges the first peak on the original calculated energy scale.
+For the 325 K comparison, use visible maxima within 547.2–548.2 and 549.0–550.1 eV.
+The relative height difference is 100 times the A/S ratio minus 100.
+Do not integrate through occlusions in those superimposed curves.
+
+Table S12 uses the *separate* auxiliary S and A spectra. Normalize over 545–570 eV.
+Broaden the 0.1 eV input in quadrature to total Gaussian full widths of 0.5
+and 0.8 eV. Compare the first peak with the integrated fraction below 548.5 eV.
+Peak height and spectral weight have different orderings. The window includes
+the tail of the neighboring band. Neither quantity measures a site-resolved
+charge-transfer asymmetry. The two series are not independent replicates.
 
 ### Numerical checks
 
@@ -77,7 +91,7 @@ corners of the printed coefficient intervals. It does not quantify fit error.
 
 `make verify` rechecks the generated results, independently integrates the
 survival curves by quadrature and verifies the late contribution, all ten O-O
-time bins, the librational correlations, the shielding bound and the effects
+time bins, the librational correlations, the shielding bound, pre-edge contrasts and the effects
 of spectral broadening.
 
 ### Simulation settings and limits
