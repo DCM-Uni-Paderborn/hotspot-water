@@ -13,7 +13,7 @@ def rows(path):
         return list(csv.DictReader(stream))
 
 
-for folder, figures in [(results, "energy coordination persistence shielding toc"),
+for folder, figures in [(results, "energy coordination persistence survival_shape shielding toc"),
                         (controls, "stretch_projection mode_transient network exchange profiles preedge preparation "
                                    "pair_motion libration spectroscopy")]:
     for figure in figures.split():
@@ -65,6 +65,12 @@ for state, preferred, share, excess, early, late in [
     np.testing.assert_allclose(100 * preferred_delta / (total-k["300 K", "stretching"]),
                                excess, atol=.01)
     selected = [r for r in windows if r["state"] == state]
+    for tol in (5, 15, 35):
+        samples = {float(r["start_ps"]): r for r in selected if int(r["tolerance"]) == tol}
+        loss = {m: float(samples[.15][m]) - float(samples[5][m])
+                for m in ("symmetric", "asymmetric", "bend")}
+        assert 1.21 < loss["symmetric"] + loss["asymmetric"] < 1.23
+        assert abs(loss["bend"]) < .02
     for r in selected:
         start = float(r["start_ps"])
         gap = float(r["preferred_minus_other"])
@@ -115,6 +121,24 @@ for drive, fit in zip(["S", "A"], fits[1:]):
     assert 41.9 < float(full["gain_fs"]) < 42.4
 
 traces = rows(controls / "survival_trace.csv")
+tails = rows(results / "survival_tail.csv")
+assert len(tails) == len(fits)
+for fit, tail in zip(fits, tails):
+    assert fit["state"] == tail["state"]
+    t = np.linspace(0, 30, 300001)
+    w, s, f = [float(fit["formed_"+k]) for k in ("slow_fraction", "slow_ps", "fast_ps")]
+    curve = w*np.exp(-t/s) + (1-w)*np.exp(-t/f)
+    i = np.searchsorted(t, .5)
+    area = np.trapezoid(curve[i:], t[i:]) * 1000
+    np.testing.assert_allclose(float(tail["additional_fs"]), area/curve[i], atol=1e-4)
+    prediction = np.trapezoid(t * curve, t) / np.trapezoid(curve, t)
+    np.testing.assert_allclose(float(tail["stationary_prediction_ps"]), prediction, atol=1e-6)
+    np.testing.assert_allclose(float(tail["reach_contrast_fs"])+float(tail["remaining_contrast_fs"]),
+                               area-float(tails[0]["area_fs"]), atol=1e-5)
+    assert float(tail["stationary_prediction_ps"]) < float(fit["existing_mean_ps"])
+    assert .35 < float(tail["survival_at_100fs"]) < .354
+    expected = .3516 if fit["state"] == "325 K" else .391
+    assert abs(float(tail["uniform_rescaling_at_100fs"]) - expected) < .0005
 assert len(traces) == 24
 for r in traces:
     if float(r["to_ps"]) != 2.5:
@@ -158,6 +182,8 @@ np.testing.assert_allclose([float(r["ratio"]) for r in first], [.404, .370, .383
 eq, s, a = [float(r["first_au"]) for r in first]
 assert s < a < eq and .03 < a/s - 1 < .035
 cutoffs = rows(controls / "preedge_cutoffs.csv")
+bands = rows(controls / "preedge_bands.csv")
+assert len(bands) == 12
 assert len(cutoffs) == 183
 aux = rows(controls / "preedge_auxiliary.csv")
 for width, contrast in [(.1, 3.7), (.5, 1.3), (.8, .2)]:
@@ -165,6 +191,18 @@ for width, contrast in [(.1, 3.7), (.5, 1.3), (.8, .2)]:
     assert (s["state"], a["state"]) == ("S", "A")
     assert float(a["low_fraction"]) < float(s["low_fraction"])
     values = {float(r["upper_eV"]): r for r in cutoffs if float(r["fwhm_eV"]) == width}
+    regions = [r for r in bands if float(r["fwhm_eV"]) == width]
+    np.testing.assert_allclose([float(r["lower_eV"]) for r in regions], [545, 547.2, 548.2, 545])
+    np.testing.assert_allclose([float(r["upper_eV"]) for r in regions], [547.2, 548.2, 548.5, 548.5])
+    for key in ("S_fraction", "A_fraction", "A_minus_S_pp"):
+        total = sum(float(r[key]) for r in regions[:3])
+        np.testing.assert_allclose(total, float(regions[-1][key]), atol=2e-7)
+        np.testing.assert_allclose(total, float(values[548.5][key]), atol=2e-7)
+    peak = regions[1]
+    lo, hi = float(peak["readout_min_pp"]), float(peak["readout_max_pp"])
+    assert lo <= float(peak["A_minus_S_pp"]) <= hi
+    assert (lo > 0 if width == .1 else hi < 0 if width == .8 else lo < 0 < hi)
+    assert all(float(regions[j]["readout_max_pp"]) < 0 for j in (0, 2, 3))
     for r in (s, a):
         np.testing.assert_allclose(float(r["low_fraction"]),
                                    float(values[548.5][r["state"]+"_fraction"]))
@@ -177,9 +215,12 @@ for width, contrast in [(.1, 3.7), (.5, 1.3), (.8, .2)]:
     np.testing.assert_allclose(100 * (float(a["peak_per_eV"])/float(s["peak_per_eV"]) - 1),
                                contrast, atol=.05)
 resolution = rows(controls / "spectral_resolution.csv")
+emission = [float(r["fraction"]) * 100 for r in resolution
+            if r["signal"] == "XES" and float(r["fwhm_eV"]) == .1]
+np.testing.assert_allclose(emission, [33.47, 33.38, 33.33], atol=.005)
 for kind, limit in [("XAS", 1.), ("XES", .15)]:
     changes = [abs(float(r["delta_pp"])) for r in resolution if r["signal"] == kind]
     assert len(changes) == 12 and max(changes) < limit
-print("Verified 15 graphical components, spectral overlap, OH widths, time windows, bond projections,")
+print("Verified 16 graphical components, spectral overlap, OH widths, time windows, bond projections,")
 print("coordination contrasts, survival integrals,")
 print("oxygen motion, librational sensitivity, shielding bound, pre-edge and spectral windows.")

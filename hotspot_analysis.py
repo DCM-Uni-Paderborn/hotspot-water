@@ -136,6 +136,24 @@ for t_end in [.1, .25, .5, 1., 1.5, 2., 2.5, np.inf]:
 table("restricted_means", ["drive", "cutoff_ps", "eq325_fs", "drive_fs",
                            "gain_fs", "rounding_low_fs", "rounding_high_fs"], rows)
 
+# Tail area is the probability of reaching 0.5 ps times mean additional life.
+# Split the product difference symmetrically between these two factors.
+tail = restricted(formed, np.inf) - restricted(formed, .5)
+extra = tail / s05
+reach = (s05 - s05[0]) * (extra + extra[0]) / 2
+remain = (extra - extra[0]) * (s05 + s05[0]) / 2
+np.testing.assert_allclose(reach + remain, tail - tail[0], atol=1e-10)
+w, slow, fast, _ = formed.T
+stationary = (w*slow**2 + (1-w)*fast**2) / (w*slow + (1-w)*fast)
+means = restricted(formed, np.inf)
+scaled_100fs = survival(formed[:1], .1 * means[0] / means)[0]
+table("survival_tail", ["state", "survival_at_500fs", "additional_fs", "area_fs",
+                        "reach_contrast_fs", "remaining_contrast_fs",
+                        "stationary_prediction_ps", "reported_existing_ps",
+                        "survival_at_100fs", "uniform_rescaling_at_100fs"],
+      zip(states[1:], s05, extra, tail, reach, remain, stationary, existing[:, 3],
+          s01, scaled_100fs))
+
 # Full-distribution sensitivity: non-overlapping mass outside displayed bins
 # could contribute at most the smaller of the two residual masses.
 upper = tv[0] + np.minimum(p[0, -1], p[:, -1])
@@ -292,6 +310,40 @@ for ax, fit in zip(axes, [existing, formed]):
         ax.text(.96, .97-i*.114, f"{states[i]}   {duration:.3f} ps", transform=ax.transAxes,
                 ha="right", va="top", color=colors[i], weight="bold", fontsize=7.4)
 save(fig, "persistence")
+
+# A uniform time stretch of the control matches the mean but not the curve.
+fig, (a, b) = plt.subplots(1, 2, figsize=(6.55, 2.85))
+fig.subplots_adjust(left=.093, right=.97, top=.748, bottom=.185, wspace=.34)
+panel(a, "(a)  Survival relative to 325 K")
+panel(b, "(b)  Lifetime gain beyond cutoff")
+t = np.geomspace(.005, 2.5, 800)
+cut = np.linspace(0, 2.5, 501)
+contrast = survival(formed, t)
+tails = means[:, None] - restricted(formed, cut[:, None]).T
+for i in [1, 2]:
+    scale = means[i] / means[0]
+    null = survival(formed[:1], t / scale)[0]
+    null_tail = means[i] - scale * restricted(formed[:1], cut / scale)
+    np.testing.assert_allclose(tails[i, 100], tail[i], atol=1e-8)
+    for ax, x, fitted, model in [
+            (a, t, 100 * (contrast[i]-contrast[0]), 100 * (null-contrast[0])),
+            (b, cut, tails[i]-tails[0], null_tail-tails[0])]:
+        ax.plot(x, model, color=colors[1], lw=1.5, ls=(0, (1.3, 1.25)), zorder=2)
+        ax.plot(x, fitted, color=colors[i+1], lw=1.65, ls=styles[i+1], zorder=3)
+    print(states[i+1], "uniform and fitted gains after 0.5 ps (fs)",
+          np.round([null_tail[100]-tails[0, 100], tails[i, 100]-tails[0, 100]], 3))
+a.axhline(0, color="#435264", lw=.65)
+a.axvline(.1, color="#98a7b3", lw=.75)
+a.set(xscale="log", xlim=(.005, 2.5), ylim=(-1.5, 5.5), yticks=[-1, 0, 1, 2, 3, 4, 5],
+      xlabel="Time since formation (ps)", ylabel="Difference (percentage points)")
+a.set_xticks([.01, .03, .1, .3, 1, 2.5], ["0.01", "0.03", "0.1", "0.3", "1", "2.5"])
+b.axvline(.5, color="#98a7b3", lw=.75)
+b.set(xlim=(0, 2.5), ylim=(0, 45), yticks=[0, 10, 20, 30, 40],
+      xlabel="Cutoff (ps)", ylabel="Excess area (fs)")
+fig.legend(handles=[a.lines[1], a.lines[3], a.lines[0]],
+           labels=["S", "A", "325 K rescaled to each driven mean"],
+           loc="upper center", ncol=3, handlelength=2.3, handletextpad=.5)
+save(fig, "survival_shape")
 
 # Unbroadened site statistics from 23 October (oxygen) and 14/17 November (protons).
 table("isotropic_widths", ["state", "H_mean_ppm", "H_sd_ppm", "O_mean_ppm", "O_sd_ppm"],

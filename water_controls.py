@@ -121,9 +121,19 @@ def get_spectra():
     return spec
 
 
+def band_fraction(x, y, lo, hi):
+    """Include both endpoints even when neither falls on a sampling point."""
+    assert x[0] <= lo < hi <= x[-1]
+    grid = np.r_[lo, x[(x > lo) & (x < hi)], hi]
+    return np.trapezoid(np.interp(grid, x, y), grid)
+
+
 def window_sensitivity(x, readings):
     """Vary the two plot readings independently. This is not a sampling interval."""
-    data = []
+    data, bands = [], []
+    cuts = [(545., 547.2), (547.2, 548.2), (548.2, 548.5), (545., 548.5)]
+    edges = np.linspace(548.2, 548.8, 61)
+    windows = cuts + [(545., edge) for edge in edges]
     for width in (.1, .5, .8):
         sigma = np.sqrt(width**2 - .1**2) / np.sqrt(8 * np.log(2))
         combined = []
@@ -136,17 +146,21 @@ def window_sensitivity(x, readings):
                     weights = np.exp(-.5 * (np.arange(-n, n+1)*dx/sigma)**2)
                     y = np.convolve(y, weights / weights.sum(), mode="same")
                 y = y / np.trapezoid(y, x)
-                fractions = []
-                for edge in np.linspace(548.2, 548.8, 61):
-                    grid = np.r_[x[x < edge], edge]
-                    fractions.append(np.trapezoid(np.interp(grid, x, y), grid))
-                series.append(fractions)
+                series.append([band_fraction(x, y, lo, hi) for lo, hi in windows])
             combined.append(np.asarray(series))
         s, a = combined
         contrast = 100 * (a[:, None, :] - s[None, :, :])
-        for j, edge in enumerate(np.linspace(548.2, 548.8, 61)):
-            data.append([width, edge, s[0, j], a[0, j], contrast[0, 0, j],
-                         contrast[:, :, j].min(), contrast[:, :, j].max()])
+        for values in (s, a):
+            np.testing.assert_allclose(values[:, :3].sum(1), values[:, 3], atol=1e-12, rtol=0)
+        for j, (lo, hi) in enumerate(windows):
+            values = [s[0, j], a[0, j], contrast[0, 0, j],
+                      contrast[:, :, j].min(), contrast[:, :, j].max()]
+            if j < len(cuts):
+                bands.append([width, lo, hi, *values])
+            else:
+                data.append([width, hi, *values])
+    export("preedge_bands", "fwhm_eV lower_eV upper_eV S_fraction A_fraction A_minus_S_pp "
+           "readout_min_pp readout_max_pp", bands)
     export("preedge_cutoffs", "fwhm_eV upper_eV S_fraction A_fraction A_minus_S_pp "
            "readout_min_pp readout_max_pp", data)
 
@@ -286,7 +300,7 @@ def intensity(spec):
                          "XES": [(528, 531.7), (531.7, 533.9), (533.9, 535.5)]}
             for start, end in intervals.get(kind, [(x[0], x[-1])]):
                 sel = (x >= start) & (x <= end)
-                area = np.trapezoid(y[sel], x[sel])
+                area = band_fraction(x, y, start, end)
                 peak = np.max(y[sel])
                 loc = x[sel][np.argmax(y[sel])]
                 rows.append([kind, keys[j], start, end, area, peak, loc,
@@ -338,16 +352,15 @@ def spectral_resolution(spectra):
             for j, label in enumerate(["control", "S", "A"]):
                 y = np.convolve(spectra[kind, j][1], filt, mode="same")
                 y /= np.trapezoid(y, x)
-                area = np.trapezoid(y[sel], x[sel])
+                area = band_fraction(x, y, lo, hi)
                 peak = np.max(y[sel])
                 if kind == "XAS" and fwhm <= .8 and j:
                     # At larger widths the first peak merges into the shoulder.
                     window = (x >= 547.2) & (x <= 548.2)
                     index = np.flatnonzero(window)[np.argmax(y[window])]
                     assert y[index-1] < y[index] and y[index+1] < y[index]
-                    low = x <= 548.5
                     low_energy.append([fwhm, label, x[index], y[index], y[index]/peak,
-                                       np.trapezoid(y[low], x[low])])
+                                       band_fraction(x, y, 545, 548.5)])
                 if j == 0:
                     ref_area, ref_peak = area, peak
                 results.append([kind, fwhm, label, area, peak, 100 * (area - ref_area),

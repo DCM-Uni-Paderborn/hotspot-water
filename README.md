@@ -65,12 +65,12 @@ not new statistical estimates obtained from plot pixels.
 | Fig. S1 and SI S3 | `controls/05-21/` (400 K start, 3606/3677 cm^-1) and `controls/06-03/` (300 K start, 176 ps restart). Smoothed counts and separate autocorrelations. Only common visible columns contribute to matched lag bins. | C: `preparation.pdf`, `contact_counts.csv`, `pilot_acf_matched.csv`, `hot_start_acf.csv` |
 | Fig. 2b, Fig. S2, Table S2 | Four coordination plots in `inputs/mode_projection_KE/`. Six printed class fractions and a pooled remainder. D2A2 interval limits use calibrated end caps. The distance is half the sum of absolute class differences. | R: `coordination.csv`, `coordination.pdf`. C: `network.pdf` |
 | Fig. 2c–e and SI S5 | `inputs/HB_2D_density_difference_1x3.png`. Crops of the supplied density differences with their shared scale, not a reconstruction of individual distances. | C: `network.pdf` |
-| Fig. 3a,b,d, Tables S3–S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `restricted_means.csv`. C: `exchange.pdf`, `survival_trace.csv` |
-| Fig. 3c, Fig. S3 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
-| Fig. S4 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
+| Fig. 3a,b,d, Fig. S3, Tables S3–S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `survival_shape.pdf`, `restricted_means.csv`, `survival_tail.csv`. C: `exchange.pdf`, `survival_trace.csv` |
+| Fig. 3c, Fig. S4 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
+| Fig. S5 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
 | Fig. 4a,b and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics, the three proton tensor means and retained site counts. The population-only bound uses Table S2 and assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
-| Fig. 4c, Fig. S5 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `preedge.pdf`, `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
-| Fig. 4d, Fig. S6, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `preedge.pdf`, `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv`, `preedge_cutoffs.csv` |
+| Fig. 4c, Fig. S6 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `preedge.pdf`, `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
+| Fig. 4d, Fig. S7, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `preedge.pdf`, `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv`, `preedge_cutoffs.csv`, `preedge_bands.csv` |
 
 ### Stretch selectivity under continuous driving
 
@@ -121,6 +121,23 @@ tolerances (0, 2, 5), splitting at 0.5 ps. S is hidden behind A for
 new bonds. The test compares the fits and their source curves over the
 same interval, without estimating uncertainties from pixels.
 
+For a uniform time stretch, multiply both time constants of the 325 K fit
+by the ratio of integrated formation lifetimes (drive divided by 325 K).
+Compare the prediction at 0.1 ps with the original driven fits.
+Figure S3 compares the difference from 325 K as a function of time and
+the area of this difference above each cutoff, for the fits and the
+uniformly rescaled curves. The latter have the same integrated lifetime
+as the corresponding driven fits by construction.
+For newly formed bonds, set P = C(0.5 ps) and m = area after 0.5 ps divided
+by P. The excess area in the tail splits exactly into the change in P times
+the mean of the two m values, plus the change in m times the mean of the
+two P values. These are parts of one integral, not separate mechanisms.
+As a check on the time origin, uniform observation of occupied time in a
+stationary ensemble of complete episodes would give a mean residual life
+of E[T²]/(2 E[T]) for episode duration T. Apply this check to the formation
+fits, not to the separate fits for bonds already present at t = 0. The
+latter do not reproduce the prediction and are not pooled with the former.
+
 ### Oxygen K-edge pre-edge
 
 Figure 4c enlarges the first peak on the original calculated energy scale.
@@ -128,13 +145,18 @@ For the 325 K comparison, use visible maxima within 547.2–548.2 and 549.0–55
 The relative height difference is 100 times the A/S ratio minus 100.
 Do not integrate through occlusions in those superimposed curves.
 
+For Tables S11–S12 use linear interpolation at both endpoints before
+trapezoidal integration, including the 533.9–535.5 eV emission band.
 Table S12 uses the *separate* auxiliary S and A spectra. Normalize over 545–570 eV.
 Broaden the 0.1 eV input in quadrature to total Gaussian full widths of 0.5
-and 0.8 eV. Compare the first peak with the integrated fraction below 548.5 eV.
-Peak height and spectral weight have different orderings. The window includes
-the tail of the neighboring band. Neither quantity measures a site-resolved
+and 0.8 eV. Panel 4d splits 545–548.5 eV into the peak search window
+(547.2–548.2 eV) and its two flanks. Interpolate the endpoints before
+trapezoidal integration. The peak window gains area under A at 0.1 eV and
+loses it at 0.8 eV. The wider window includes part of the neighboring band
+and loses area at all three widths. Neither quantity measures site-resolved
 charge-transfer asymmetry. The two series are not independent replicates.
-Panel 4d varies the upper limit in 0.01 eV steps from 548.2 to 548.8 eV.
+Section S12 also varies the upper limit in 0.01 eV steps from 548.2 to
+548.8 eV at fixed lower limit 545 eV.
 For each Gaussian width and endpoint, compare all pairs of five readings
 per trace (RGB tolerance 0, 18 or 50, plus vertical offsets of ±0.5 pixel
 at tolerance 18). The envelope measures digitization sensitivity only.
@@ -149,8 +171,9 @@ Tiny last-digit differences are expected. The rounding envelope evaluates all
 corners of the printed coefficient intervals. It does not quantify fit error.
 
 `make verify` rechecks the generated results, independently integrates the
-survival curves by quadrature and verifies the late contribution, all ten O-O
-time bins, the librational correlations, the shielding bound, pre-edge contrasts and the effects
+survival curves by quadrature and verifies the tail decomposition, the
+residual-life check, all ten O-O time bins, the librational correlations,
+the shielding bound, the sum of the three spectral areas and the effects
 of spectral broadening.
 
 ### Simulation settings and limits

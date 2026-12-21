@@ -390,21 +390,25 @@ def profiles():
     absorption.set_ylabel("Intensity (a.u.)")
     absorption.legend(loc="upper left", handlelength=1.5, columnspacing=.7, borderaxespad=.12,
                       fontsize=7.1, handletextpad=.45)
-    title(area, "(d)  Pre-edge area, A minus S")
-    with (OUT / "preedge_cutoffs.csv").open() as stream:
+    title(area, "(d)  Integrated area, A minus S")
+    with (OUT / "preedge_bands.csv").open() as stream:
         rows_area = list(csv.DictReader(stream))
-    for width, color, ls in zip([.1, .5, .8], ["#087964", "#814393", "#4a5d71"],
-                                ["-", (0, (4, 1.6)), (0, (1.3, 1.2))]):
-        data = np.array([[float(r["upper_eV"]), float(r["A_minus_S_pp"])] for r in rows_area
-                         if float(r["fwhm_eV"]) == width])
-        area.plot(data[:, 0], data[:, 1], color=color, ls=ls, lw=1.7,
-                  label=f"{width:.1f} eV")
-    area.axvline(548.5, color="#949fa7", lw=.85, ls=":", zorder=0)
-    area.axhline(0, color="#435264", lw=.85)
-    area.set(xlim=(548.2, 548.8), ylim=(-.36, .012), xticks=[548.2, 548.5, 548.8],
-             yticks=[0, -.1, -.2, -.3], ylabel="Difference (percentage points)",
-             xlabel="Upper integration limit (eV)")
-    area.legend(loc="lower left", fontsize=7.2, handlelength=2.0, borderaxespad=.12)
+    centers = np.arange(4)
+    area.axvspan(2.5, 3.48, color="#edf1f4", zorder=-2)
+    for dx, width, color, marker in zip([-.22, 0, .22], [.1, .5, .8],
+                                        ["#087964", "#814393", "#4a5d71"], ["o", "s", "^"]):
+        bands = [r for r in rows_area if float(r["fwhm_eV"]) == width]
+        y, lo, hi = np.array([[float(r[k]) for r in bands]
+                              for k in ("A_minus_S_pp", "readout_min_pp", "readout_max_pp")])
+        area.errorbar(centers+dx, y, yerr=[y-lo, hi-y], color=color, fmt=marker, ms=4.2,
+                      elinewidth=1.05, capsize=1.8, label=f"{width:.1f} eV")
+    area.axhline(0, color="#435264", lw=.8, zorder=0)
+    area.set(xlim=(-.48, 3.48), ylim=(-.26, .12), yticks=[-.2, -.1, 0, .1],
+             ylabel="Difference (percentage points)", xlabel="Integration window (eV)")
+    area.set_xticks(centers, [f"{float(r['lower_eV']):g}\u2013\n{float(r['upper_eV']):g}"
+                              for r in bands], fontsize=7.4)
+    area.legend(loc="upper center", ncol=3, fontsize=7, handlelength=1, columnspacing=.7,
+                handletextpad=.25, borderaxespad=.12, borderpad=.15)
     export("profiles_325K", "observable state coordinate ordinate", rows)
     export("preedge_325K", "state first_eV first_au main_eV main_au ratio", preedge)
     save(fig, "preedge")
