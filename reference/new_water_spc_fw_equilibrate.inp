@@ -1,0 +1,117 @@
+&GLOBAL
+  PROJECT new_water_spc_fw_equilibrium
+  RUN_TYPE MD
+&END GLOBAL
+
+&MOTION
+  &MD
+    ENSEMBLE NVT
+    STEPS 350000
+    TEMPERATURE 300
+    TIMESTEP 0.5
+    &THERMOSTAT
+     REGION MASSIVE
+     TYPE CSVR
+     &CSVR
+      TIMECON 500.0
+     &END CSVR
+    &END THERMOSTAT
+  &END MD
+
+  &PRINT
+   &VELOCITIES
+    FORMAT XMOL
+    &EACH
+     MD 1
+    &END EACH
+   &END VELOCITIES
+  &END PRINT
+
+&END MOTION
+
+&FORCE_EVAL
+  METHOD FIST
+  STRESS_TENSOR ANALYTICAL
+  &MM
+     &FORCEFIELD
+      PARMTYPE OFF
+      DO_NONBONDED T
+      DO_ELECTROSTATICS T
+      SHIFT_CUTOFF T
+      EI_SCALE14 0.0
+      VDW_SCALE14 0.0
+
+      &CHARGE
+        ATOM O
+        CHARGE -0.82
+      &END CHARGE
+
+      &CHARGE
+        ATOM H
+        CHARGE 0.41
+      &END CHARGE
+
+      &BOND
+        ATOMS O H
+        KIND HARMONIC
+        K  [kcalmol*angstrom^-2] 1059.162
+        R0 [angstrom] 1.012
+      &END BOND
+
+      &BEND
+        ATOMS H O H
+        KIND HARMONIC
+        K     [kcalmol*rad^-2] 75.90
+        THETA0 [deg] 113.24
+      &END BEND
+
+      &NONBONDED
+        &LENNARD-JONES
+          ATOMS O O
+          EPSILON [kcalmol] 0.1554253
+          SIGMA   [angstrom] 3.165492
+          RCUT    [angstrom] 9.0
+        &END LENNARD-JONES
+
+        &LENNARD-JONES
+          ATOMS O H
+          EPSILON [kcalmol] 0.0
+          SIGMA   [angstrom] 3.165492
+          RCUT    [angstrom] 9.0
+        &END LENNARD-JONES
+
+        &LENNARD-JONES
+          ATOMS H H
+          EPSILON [kcalmol] 0.0
+          SIGMA   [angstrom] 3.165492
+          RCUT    [angstrom] 9.0
+        &END LENNARD-JONES
+      &END NONBONDED
+     &END FORCEFIELD
+    &POISSON
+     &EWALD
+      EWALD_TYPE SPME
+      ALPHA [angstrom^-1] 0.39
+      GMAX 16 16 16
+      O_SPLINE 4
+      RCUT [angstrom] 9.0
+     &END EWALD
+    &END POISSON
+   &END MM
+
+  &SUBSYS
+    &CELL
+      ABC 15.535 15.535 15.535
+    &END CELL
+
+    &TOPOLOGY
+      CONNECTIVITY UPSF
+      CONN_FILE_NAME ../sample_psf/spc_fw_125_flex_with_angles.psf
+      COORDINATE XYZ
+      COORD_FILE_NAME ../sample_xyz/wat125.xyz
+      EXCLUDE_EI 1-3
+      EXCLUDE_VDW 1-3
+      AUTOGEN_EXCLUDE_LISTS F
+    &END TOPOLOGY
+  &END SUBSYS
+&END FORCE_EVAL
