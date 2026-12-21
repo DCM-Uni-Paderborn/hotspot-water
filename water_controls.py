@@ -83,6 +83,7 @@ def moments(x, y):
 def get_spectra():
     spec = {}
     rows = []
+    xas_reads = {}
     for kind, xr, upper, color, unit in [
         ("H", [14, 32], [.18]*3, purple, "ppm"),
         ("O", [180, 300], [.035]*3, green, "ppm"),
@@ -104,6 +105,8 @@ def get_spectra():
                              legend=(.825, .115))
                 yy = np.maximum(0, np.interp(xx, x, y, left=0, right=0))
                 vals.append(moments(xx, yy))
+                if kind == "XAS" and j:
+                    xas_reads.setdefault(j, []).append(yy / vals[-1][0])
                 if len(vals) == 1:
                     area, mu, sd = vals[0]
                     spec[kind, j] = xx, yy / area
@@ -114,7 +117,38 @@ def get_spectra():
                   np.round([area, mu, sd, mu_range.min(), mu_range.max()], 5))
         export(kind+"_profiles", "coordinate reference S A", zip(*cols))
     export("spectra", "observable state unit area centroid width centroid_min centroid_max", rows)
+    window_sensitivity(spec["XAS", 1][0], xas_reads)
     return spec
+
+
+def window_sensitivity(x, readings):
+    """Vary the two plot readings independently. This is not a sampling interval."""
+    data = []
+    for width in (.1, .5, .8):
+        sigma = np.sqrt(width**2 - .1**2) / np.sqrt(8 * np.log(2))
+        combined = []
+        for state in [1, 2]:
+            series = []
+            for y in readings[state]:
+                if sigma:
+                    dx = x[1] - x[0]
+                    n = int(np.ceil(6 * sigma / dx))
+                    weights = np.exp(-.5 * (np.arange(-n, n+1)*dx/sigma)**2)
+                    y = np.convolve(y, weights / weights.sum(), mode="same")
+                y = y / np.trapezoid(y, x)
+                fractions = []
+                for edge in np.linspace(548.2, 548.8, 61):
+                    grid = np.r_[x[x < edge], edge]
+                    fractions.append(np.trapezoid(np.interp(grid, x, y), grid))
+                series.append(fractions)
+            combined.append(np.asarray(series))
+        s, a = combined
+        contrast = 100 * (a[:, None, :] - s[None, :, :])
+        for j, edge in enumerate(np.linspace(548.2, 548.8, 61)):
+            data.append([width, edge, s[0, j], a[0, j], contrast[0, 0, j],
+                         contrast[:, :, j].min(), contrast[:, :, j].max()])
+    export("preedge_cutoffs", "fwhm_eV upper_eV S_fraction A_fraction A_minus_S_pp "
+           "readout_min_pp readout_max_pp", data)
 
 
 def counts():

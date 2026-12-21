@@ -86,9 +86,14 @@ hb = 2 * counts / (125 * 100 * 50001)
 np.testing.assert_allclose(hb, [3.467810, 3.583961, 3.586116], atol=5e-7)
 early_d2a2 = network[:, 1]
 existing, formed = network[:, 2:6], network[:, 6:]
-sites, iso, delta, perp, sd_iso, sd_x, sd_y, o_mean, o_sd = estimates("site_statistics.csv").T
+(sites, iso, delta, perp, sd_iso, sd_x, sd_y, o_mean, o_sd, sx, sy, sz,
+ n_oxygen, n_abs, n_em) = estimates("site_statistics.csv").T
 n_sites = sites.astype(int)
 np.testing.assert_allclose(iso - delta / 2, perp, atol=.00051)
+np.testing.assert_allclose((sx + sy) / 2, perp, atol=.00051)
+np.testing.assert_allclose((sx + sy + sz) / 3, iso, atol=.00051)
+np.testing.assert_array_equal(n_sites, 2 * n_oxygen)
+assert np.all((n_abs <= 25000) & (n_em <= 25000))
 
 
 def survival(fit, t):
@@ -177,8 +182,10 @@ for i, j in comparisons:
 table("shielding_bounds", ["reference", "other", "quantity", "sd_cap_ppm", "D",
                            "difference_ppm", "bound_ppm", "rounding_cap_ppm"], bound_rows)
 table("shielding", ["state", "n_protons", "isotropic_ppm", "anisotropy_ppm",
-                    "perpendicular_ppm", "s_iso_ppm", "s_x_ppm", "s_y_ppm"],
-      zip(states[1:], n_sites, iso, delta, perp, sd_iso, sd_x, sd_y))
+                    "perpendicular_ppm", "s_iso_ppm", "s_x_ppm", "s_y_ppm",
+                    "x_ppm", "y_ppm", "z_ppm", "n_O", "n_XAS", "n_XES"],
+      zip(states[1:], n_sites, iso, delta, perp, sd_iso, sd_x, sd_y, sx, sy, sz,
+          n_oxygen.astype(int), n_abs.astype(int), n_em.astype(int)))
 
 
 # Publication-size vector plots. The markers, not just color, identify each condition.
@@ -217,7 +224,7 @@ def save(fig, stem):
 fig, (a, b) = plt.subplots(1, 2, figsize=(6.55, 2.73), width_ratios=[1.78, 1])
 fig.subplots_adjust(left=.095, right=.972, top=.744, bottom=.185, wspace=.28)
 key(fig, range(4))
-panel(a, "(c)  Kinetic energy by mode")
+panel(a, "(d)  Kinetic energy by mode")
 x = np.arange(6)
 idx = [0, 1, 2, 3, 4, 6]
 for i in range(4):
@@ -229,7 +236,7 @@ a.set(ylim=(277, 535), yticks=[300, 350, 400, 450, 500], xlim=(-.55, 5.55),
       ylabel="Kinetic scale (K)")
 a.set_xticks(x, ["Transl.", "Rot.", "Bend", "Sym.\nstretch", "Asym.\nstretch", "All"])
 a.axvline(4.5, lw=.7, color="#a8bac2")
-panel(b, "(d)  Stretch imbalance", "x")
+panel(b, "(e)  Stretch imbalance", "x")
 b.axvline(0, color="#8696a3", lw=.85)
 for i in range(4):
     val = energy[i, 7]

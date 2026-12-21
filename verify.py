@@ -14,11 +14,40 @@ def rows(path):
 
 
 for folder, figures in [(results, "energy coordination persistence shielding toc"),
-                        (controls, "stretch_projection mode_transient network exchange profiles preparation "
+                        (controls, "stretch_projection mode_transient network exchange profiles preedge preparation "
                                    "pair_motion libration spectroscopy")]:
     for figure in figures.split():
         pdf = folder / (figure + ".pdf")
         assert pdf.read_bytes().startswith(b"%PDF-") and pdf.stat().st_size > 3000, pdf
+
+overlaps = rows(controls / "stretch_overlap.csv")
+assert len(overlaps) == 18
+for r in overlaps:
+    center = r["condition"]
+    if center == "300 K":
+        assert [int(r[k]) for k in ("in_peak_cm1", "out_peak_cm1")] == [3592, 3670]
+    reference = {"300 K": .365, "3592": .529, "3670": .538}[center]
+    assert abs(float(r["overlap"]) - reference) < .007
+
+lengths = rows(controls / "oh_width.csv")
+assert len(lengths) == 9
+for r in lengths:
+    if r["state"] == "S":
+        assert not r["sd_A"] and not r["area"]
+    else:
+        width = .02624 if r["state"] == "Equil." else .03138
+        assert abs(float(r["sd_A"]) - width) < .00002
+        assert abs(float(r["mean_A"]) - 1.031) < .001
+    expected_peak = {"Equil.": 15.2, "S": 12.7, "A": 12.8}[r["state"]]
+    assert abs(float(r["peak_per_A"]) - expected_peak) < .05
+
+harmonic = rows(controls / "oh_harmonic.csv")
+assert len(harmonic) == 81
+nominal, = [r for r in harmonic if r["eq_tol"] == r["A_tol"] == "1"
+            and float(r["eq_edge"]) == float(r["A_edge"]) == 0]
+np.testing.assert_allclose([float(nominal[k+"_kJ_mol"]) for k in ("spread", "shift", "total")],
+                           [1.311, .113, 1.424], atol=.002)
+assert min(float(r["spread_kJ_mol"]) / float(r["total_kJ_mol"]) for r in harmonic) > .90
 
 scales = rows(results / "kinetic_scales.csv")
 np.testing.assert_allclose([float(r["total_K"]) for r in scales], [300.25, 325.09, 340.89, 340.01],
@@ -68,9 +97,9 @@ fits = rows(results / "network.csv")
 assert [r["state"] for r in fits] == ["325 K", "S", "A"]
 
 
-def integrate(row, t):
-    w = float(row["formed_slow_fraction"])
-    slow, fast = float(row["formed_slow_ps"]), float(row["formed_fast_ps"])
+def integrate(row, t, origin="formed"):
+    w = float(row[origin + "_slow_fraction"])
+    slow, fast = float(row[origin + "_slow_ps"]), float(row[origin + "_fast_ps"])
     x = np.linspace(0, min(t, 30.), 100001)
     return 1000 * np.trapezoid(w * np.exp(-x / slow) + (1 - w) * np.exp(-x / fast), x)
 
@@ -84,6 +113,21 @@ for drive, fit in zip(["S", "A"], fits[1:]):
     full, early = data[np.inf], data[.5]
     assert 1 - float(early["rounding_high_fs"]) / float(full["rounding_low_fs"]) > .78
     assert 41.9 < float(full["gain_fs"]) < 42.4
+
+traces = rows(controls / "survival_trace.csv")
+assert len(traces) == 24
+for r in traces:
+    if float(r["to_ps"]) != 2.5:
+        continue
+    onset = float(r["from_ps"])
+    delta = float(r["difference_fs"])
+    origin = "formed" if r["origin"] == "newly_formed" else "existing"
+    fitted = [integrate(fit, 2.5, origin) - integrate(fit, onset, origin) for fit in fits]
+    if origin == "formed":
+        assert abs(delta - (fitted[2] - fitted[0])) < 1.
+        assert abs(delta - {0.125: 41., 0.5: 32.6}[onset]) < .06
+    elif onset == .125:
+        assert round(delta) == 155 and round(fitted[2] - fitted[0]) == 158
 
 pairs = rows(controls / "pair_kinetics.csv")
 bonded = {r["state"]: float(r["mean5_25"]) for r in pairs if r["contacts"] == "bonded"}
@@ -105,22 +149,37 @@ perp, = [r for r in rows(results / "shielding_bounds.csv")
          if r["reference"] == "S" and r["other"] == "A" and r["quantity"] == "perp"]
 assert float(perp["rounding_cap_ppm"]) < .024
 np.testing.assert_allclose(float(perp["difference_ppm"]), -.133)
+site = rows(results / "shielding.csv")
+np.testing.assert_allclose([float(site[2][k])-float(site[1][k])
+                            for k in ("x_ppm", "y_ppm", "z_ppm")], [-.115, -.152, .059])
 first = rows(controls / "preedge_325K.csv")
 assert [r["state"] for r in first] == ["325 K", "S", "A"]
 np.testing.assert_allclose([float(r["ratio"]) for r in first], [.404, .370, .383], atol=.0005)
 eq, s, a = [float(r["first_au"]) for r in first]
 assert s < a < eq and .03 < a/s - 1 < .035
+cutoffs = rows(controls / "preedge_cutoffs.csv")
+assert len(cutoffs) == 183
 aux = rows(controls / "preedge_auxiliary.csv")
 for width, contrast in [(.1, 3.7), (.5, 1.3), (.8, .2)]:
     s, a = [r for r in aux if float(r["fwhm_eV"]) == width]
     assert (s["state"], a["state"]) == ("S", "A")
     assert float(a["low_fraction"]) < float(s["low_fraction"])
+    values = {float(r["upper_eV"]): r for r in cutoffs if float(r["fwhm_eV"]) == width}
+    for r in (s, a):
+        np.testing.assert_allclose(float(r["low_fraction"]),
+                                   float(values[548.5][r["state"]+"_fraction"]))
+    for edge in np.linspace(548.2, 548.8, 61).round(2):
+        row = values[edge]
+        low, high = float(row["readout_min_pp"]), float(row["readout_max_pp"])
+        assert low <= float(row["A_minus_S_pp"]) <= high < 0
+        np.testing.assert_allclose(100 * (float(row["A_fraction"]) - float(row["S_fraction"])),
+                                   float(row["A_minus_S_pp"]), atol=1.1e-5)
     np.testing.assert_allclose(100 * (float(a["peak_per_eV"])/float(s["peak_per_eV"]) - 1),
                                contrast, atol=.05)
 resolution = rows(controls / "spectral_resolution.csv")
 for kind, limit in [("XAS", 1.), ("XES", .15)]:
     changes = [abs(float(r["delta_pp"])) for r in resolution if r["signal"] == kind]
     assert len(changes) == 12 and max(changes) < limit
-print("Verified 14 graphical components, transient and mean mode energies, bond projections,")
+print("Verified 15 graphical components, spectral overlap, OH widths, time windows, bond projections,")
 print("coordination contrasts, survival integrals,")
 print("oxygen motion, librational sensitivity, shielding bound, pre-edge and spectral windows.")

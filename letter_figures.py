@@ -95,21 +95,26 @@ def preparation():
     contacts = counts()
     june, may = acf_pilot()
     fig = plt.figure(figsize=(6.47, 4.42))
-    a = fig.add_axes([.112, .616, .849, .218])
     key(fig, ["300 K", "S", "A", "400 K"], [0, 2, 3, 4])
-    title(a, "(a)  Hydrogen-bond count after a 300 K start")
-    for state, index in zip(["300", "S", "A"], [0, 2, 3]):
-        x, y = contacts["06-03", state]
-        if state == "300":
-            a.axhline(y[x >= max(x)-15].mean(), color=colors[index], lw=1.35)
-        else:
-            t = np.arange(.5, 25, 1)
-            a.plot(t, [y[abs(x-u) < .5].mean() for u in t],
-                   color=colors[index], ls=styles[index], lw=1.45)
-    a.set(xlim=(0, 25), ylim=(215, 231), xlabel="Time (ps)", ylabel="Bonds per\n125 waters")
+    for j, date in enumerate(["05-21", "06-03"]):
+        a = fig.add_axes([.112+.475*j, .615, .374, .235])
+        title(a, ["(a)  Start at 400 K", "(b)  Start at 300 K"][j])
+        for state, index in zip(["300", "S", "A", "400"], [0, 2, 3, 4]):
+            if j and state == "400":
+                continue
+            x, y = contacts[date, state]
+            if state in ("300", "400"):
+                a.axhline(y[x >= max(x)-15].mean(), color=colors[index], lw=1.35)
+            else:
+                t = np.arange(.5, 25, 1)
+                a.plot(t, [y[abs(x-u) < .5].mean() for u in t],
+                       color=colors[index], ls=styles[index], lw=1.45)
+        a.set(xlim=(0, 25), ylim=(215 if j else 194, 232), xlabel="Time (ps)")
+        if not j:
+            a.set_ylabel("Bonds per 125 waters")
     for j, curves in enumerate([may, june]):
         b = fig.add_axes([.112+.475*j, .112, .374, .264])
-        title(b, ["(b)  Start at 400 K", "(c)  Start at 300 K"][j])
+        title(b, ["(c)  Start at 400 K", "(d)  Start at 300 K"][j])
         for (x, y), index in zip(curves, [0, 2, 3, 4]):
             ok = (x > .25) & (x < 6.5)
             b.plot(x[ok], y[ok], color=colors[index], ls=styles[index], lw=1.4)

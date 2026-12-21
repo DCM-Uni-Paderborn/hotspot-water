@@ -11,7 +11,7 @@ from matplotlib.lines import Line2D
 from PIL import Image
 
 from letter_figures import BASE, OUT, colors, marks, save, styles, title
-from water_controls import counts, export, green, panel, purple, trace
+from water_controls import export, green, moments, panel, purple, trace
 
 
 def source(folder, identifier):
@@ -20,35 +20,52 @@ def source(folder, identifier):
 
 
 def projected_spectra():
-    fig, axes = plt.subplots(1, 2, figsize=(6.55, 2.48))
-    fig.subplots_adjust(left=.085, right=.973, bottom=.21, top=.71, wspace=.23)
-    rows = []
-    # The panels have different ordinate scales. Zero is the labeled zero tick,
-    # not the frame (the original figure has a lower margin in data coordinates).
-    for ax, name, center, top, label in zip(
-            axes, ["symmetry", "asymmetry"], [3592, 3670], [154, 62],
-            ["(a)  S hotspot", "(b)  A hotspot"]):
-        img = source("power_spectrum_and_their_projection_temperature",
-                     "determined_projection_" + name)
+    fig, axes = plt.subplots(1, 3, figsize=(6.55, 2.45), sharey=True)
+    fig.subplots_adjust(left=.085, right=.978, bottom=.213, top=.71, wspace=.14)
+    rows, overlaps = [], []
+    # Each source has different margins between the zero tick and the frame.
+    for ax, name, center, top, zero, high, label in zip(
+            axes, ["projection_equilibrium", "determined_projection_symmetry_",
+                   "determined_projection_asymmetry_"],
+            [None, 3592, 3670], [63, 154, 62], [1247, 1248, 1248], [.5, .6, .7],
+            ["(a)  300 K", "(b)  S hotspot", "(c)  A hotspot"]):
+        img = source("power_spectrum_and_their_projection_temperature", name)
         assert tuple(img[1][:2]) == (199, 2303)
-        title(ax, label + f" at {center} " + r"cm$^{-1}$")
-        ax.axvline(center, ls=(0, (2, 2)), color="#677786", lw=1.1)
-        for col, mode, color, ls in [((0, 128, 0), "In phase", "#087964", "-"),
-                                     ((255, 0, 0), "Out of phase", "#814393", (0, (4, 1.7)))]:
-            x, y = trace(img, col, [3200, 4000], [img[1][3], img[1][2]], legend=(.72, .19))
-            height = (1248 - y) * (.6 if center == 3592 else .7) / (1248 - top)
-            take = (x > 3400) & (x < 3850)
-            x, height = x[take], height[take]
-            assert .2 < max(height) < .57 and np.max(np.diff(x)) < 5
-            ax.plot(x, height, color=color, ls=ls, label=mode, linewidth=1.7)
-            rows.extend((center, mode, u, v) for u, v in zip(x, height))
+        title(ax, label)
+        for marker in ([center] if center else [3592, 3670]):
+            ax.axvline(marker, ls=(0, (2, 2)), color="#677786", lw=.9)
+        for tol in (5, 18, 30):
+            pair = []
+            for col, mode, color, ls in [((0, 128, 0), "In phase", "#087964", "-"),
+                                         ((255, 0, 0), "Out of phase", "#814393", (0, (3, 1.4)))]:
+                x, y = trace(img, col, [3200, 4000], [img[1][3], img[1][2]],
+                             legend=(.72, .19), tol=tol)
+                height = (zero - y) * high / (zero - top)
+                take = (x > 3375) & (x < 3875)
+                x, height = x[take], height[take]
+                assert .2 < max(height) < .57 and np.max(np.diff(x)) < 5
+                pair.append((x, height))
+                if tol == 18:
+                    ax.plot(x, height, color=color, ls=ls, label=mode, linewidth=1.45)
+                    rows.extend((center or "", mode, u, v) for u, v in zip(x, height))
+            for lo, hi in [(3400, 3850), (3450, 3800)]:
+                grid = np.arange(lo, hi + 1)
+                densities, maxima = [], []
+                for x, y in pair:
+                    values = np.maximum(0, np.interp(grid, x, y))
+                    densities.append(values / np.trapezoid(values, grid))
+                    maxima.append(grid[np.argmax(values)])
+                common = np.trapezoid(np.minimum(*densities), grid)
+                overlaps.append((center or "300 K", tol, lo, hi, *maxima, common))
         ax.set(xlim=(3400, 3850), ylim=(0, .6), yticks=[0, .2, .4, .6],
-               xticks=[3400, 3500, 3600, 3700, 3800], xlabel=r"Wavenumber (cm$^{-1}$)")
+               xticks=[3450, 3600, 3750], xlabel=r"Wavenumber (cm$^{-1}$)")
     axes[0].set_ylabel("Spectral density (a.u.)")
-    keys = axes[0].get_lines()[1:] + [Line2D([], [], color="#677786", lw=1.1,
+    keys = axes[1].get_lines()[1:] + [Line2D([], [], color="#677786", lw=1.1,
                                             ls=(0, (2, 2)), label="Hotspot center")]
     fig.legend(handles=keys, loc="upper center", ncol=3, handlelength=2.4)
     export("stretch_projection", "center_cm1 projection frequency_cm1 intensity_au", rows)
+    export("stretch_overlap", "condition tolerance lo_cm1 hi_cm1 in_peak_cm1 out_peak_cm1 overlap",
+           overlaps)
     save(fig, "stretch_projection")
 
 
@@ -98,7 +115,7 @@ def transient():
                               100 * excess[i] / excess.sum()))
         curves.extend((state, *row) for row in zip(t, *energies))
         ax = axes[i]
-        title(ax, ("(e)  S hotspot", "(f)  A hotspot")[i])
+        title(ax, ("(f)  S hotspot", "(g)  A hotspot")[i])
         ax.axvspan(2.07, 2.51, color="#f0f3f6")
         for e, label, mode, color, ls in zip(
                 energies, ["Symmetric stretch", "Asymmetric stretch", "HOH bend"],
@@ -150,26 +167,95 @@ def bond_projection():
     export("bond_projection", "state coordinate start_ps end_ps meV_per_dof meV_per_pixel", rows)
 
 
+def harmonic_check(img):
+    """Pool both covalent arms, hence two times the single-bond 1/2 k term."""
+    reference = (BASE / "reference/new_water_spc_fw_equilibrate.inp").read_text()
+    bond = reference.split("&BOND\n", 1)[1].split("&END BOND", 1)[0].split()
+    assert bond[bond.index("KIND") + 1] == "HARMONIC"
+    assert bond[bond.index("K") + 1] == "[kcalmol*angstrom^-2]"
+    assert bond[bond.index("R0") + 1] == "[angstrom]"
+    k = 4.184 * float(bond[bond.index("K") + 2])
+    r0 = float(bond[bond.index("R0") + 2])
+    terms = {}
+    for state, col in [("Equil.", purple), ("A", (86, 180, 233))]:
+        terms[state] = []
+        for tol in (0, 1, 2):
+            for edge in (-.5, 0, .5):
+                x, y = trace(img, col, (.9, 1.15), (0, 20), legend=(.84, .26), tol=tol, edge=edge)
+                area, mean, sd = moments(x, y)
+                fluct, shift = k * sd**2, k * (mean-r0)**2
+                direct = k * np.trapezoid((x-r0)**2 * np.maximum(0, y), x) / area
+                np.testing.assert_allclose(direct, fluct + shift, atol=1e-10)
+                terms[state].append((tol, edge, fluct, shift))
+    data = [(t, e, u, f, a-b, c-d, a-b+c-d)
+            for t, e, b, d in terms["Equil."] for u, f, a, c in terms["A"]]
+    export("oh_harmonic", "eq_tol eq_edge A_tol A_edge spread_kJ_mol shift_kJ_mol total_kJ_mol",
+           data)
+
+
+def bond_lengths(ax):
+    img = source("Configuration", "intramolecular_H_O_distance_density")
+    assert tuple(img[1]) == (159, 1643, 41, 905)
+    harmonic_check(img)
+    results, curves = [], []
+    for state, col, i in [("Equil.", purple, 1), ("S", green, 2), ("A", (86, 180, 233), 3)]:
+        for tol in (0, 1, 2):
+            x, y = trace(img, col, (.9, 1.15), (0, 20), legend=(.84, .26), tol=tol)
+            assert 1.02 < x[np.argmax(y)] < 1.04
+            gap = np.diff(x).max()
+            # S is partly obscured by A. Only use its visible peak, never its moments.
+            area = mean = width = ""
+            if state != "S":
+                assert gap < .002
+                area = np.trapezoid(y, x)
+                assert abs(area - 1) < .002
+                mean = np.trapezoid(x*y, x) / area
+                width = np.sqrt(np.trapezoid((x-mean)**2*y, x) / area)
+            results.append((state, tol, y.max(), gap, area, mean, width))
+            if tol == 1:
+                curves.extend((state, u, v) for u, v in zip(x, y))
+                if state == "S":
+                    ax.plot(x, y, ".", ms=2.4, color=colors[i], label=state, zorder=4)
+                else:
+                    ax.plot(x, y, ls=styles[i], lw=1.6, color=colors[i], label=state)
+    ax.set(xlim=(.92, 1.14), ylim=(0, 17), xticks=[.95, 1., 1.05, 1.1],
+           xlabel=r"Covalent O–H length (Å)", ylabel=r"Density (Å$^{-1}$)")
+    ax.legend(loc="upper left", handlelength=1.2, handletextpad=.45,
+              markerscale=2.0, fontsize=7.6, borderaxespad=.12)
+    export("oh_length", "state r_A density_per_A", curves)
+    export("oh_width", "state tolerance peak_per_A max_gap_A area mean_A sd_A", results)
+
+
+def survival_check():
+    """Compare visible survival curves directly, without using fitted decay times."""
+    data = []
+    for name, end in [("initially_existing", 5), ("newly_formed", 4)]:
+        img = source("Configuration", name)
+        assert tuple(img[1]) == (180, 1643, 41, 891)
+        for tol in (0, 2, 5):
+            pair = []
+            for color in [green, (86, 180, 233)]:
+                x, y = trace(img, color, (0, end), (0, 1), legend=(.1, .30), tol=tol)
+                assert x[0] < .125 and x[-1] > 2.5
+                assert np.max(np.diff(x[(x >= .115) & (x <= 2.51)])) < .004
+                pair.append((x, y))
+            for lo, hi in [(.125, .5), (.5, 2.5), (.125, 2.5), (.5, 2.)]:
+                integrals = []
+                for x, y in pair:
+                    grid = np.r_[lo, x[(x > lo) & (x < hi)], hi]
+                    integrals.append(1000 * np.trapezoid(np.interp(grid, x, y), grid))
+                data.append((name, tol, lo, hi, *integrals, integrals[0] - integrals[1]))
+    export("survival_trace", "origin tolerance from_ps to_ps A_fs eq325_fs difference_fs", data)
+
+
 def network():
-    contacts = counts()
     with (BASE / "results/coordination.csv").open() as stream:
         classes = list(csv.DictReader(stream))
     fig = plt.figure(figsize=(6.55, 4.93))
     a = fig.add_axes([.094, .602, .405, .317])
     b = fig.add_axes([.625, .602, .34, .317])
-    title(a, "(a)  Recovery from 400 K")
-    for state, index in [("S", 2), ("A", 3), ("300", 0), ("400", 4)]:
-        x, y = contacts["05-21", state]
-        if index in (2, 3):
-            t = np.arange(.5, 25, 1)
-            a.plot(t, [y[abs(x-u) < .5].mean() for u in t], color=colors[index],
-                   ls=styles[index], lw=1.55, label=state)
-        else:
-            a.axhline(y[x >= max(x)-15].mean(), color=colors[index], ls=styles[index],
-                      lw=1.35, label=state + " K")
-    a.set(xlim=(0, 25), ylim=(194, 232), xlabel="Time (ps)", ylabel="Bonds per 125 waters")
-    a.legend(loc="lower center", ncol=2, fontsize=7.6, bbox_to_anchor=(.61, .095),
-             columnspacing=.9, handlelength=1.7, handletextpad=.45)
+    title(a, "(a)  Intramolecular fluctuations")
+    bond_lengths(a)
     title(b, "(b)  Two donors, two acceptors")
     b.grid(False)
     b.grid(axis="x", lw=.65, color="#e2e8eb")
@@ -242,11 +328,13 @@ def exchange():
 
 
 def profiles():
-    fig, axes = plt.subplots(2, 2, figsize=(6.55, 4.93))
-    fig.subplots_adjust(left=.104, right=.974, top=.84, bottom=.103, wspace=.325, hspace=.70)
+    fig, (absorption, area) = plt.subplots(1, 2, figsize=(6.55, 2.8))
+    fig.subplots_adjust(left=.091, right=.968, top=.81, bottom=.185, wspace=.43)
+    si, small = plt.subplots(1, 3, figsize=(6.55, 2.5))
+    si.subplots_adjust(left=.090, right=.977, top=.70, bottom=.21, wspace=.565)
     archive = "XAS_XES_NMR_with_different_FWHM"
     preedge = []
-    zoom = axes[1, 0].inset_axes([.543, .404, .426, .47])
+    zoom = absorption.inset_axes([.534, .410, .44, .44])
     zoom.set(xlim=(547.25, 548.10), ylim=(.088, .149),
              xticks=[547.4, 547.9], yticks=[.10, .14])
     zoom.tick_params(labelsize=6.4, pad=1.5, length=2)
@@ -259,11 +347,11 @@ def profiles():
     specs = [("1H", "NMR"+prefix+"1H_FWHM_05", (15, 31), .22, (16, 30), "(a)  Proton shielding"),
              ("17O", "NMR"+prefix+"17O_FWHM_2", (180, 300), .04, (195, 290), "(b)  Oxygen shielding"),
              ("XAS", "XAS"+prefix+"FWHM_01", (545, 565), .4, (546, 564), "(c)  Oxygen K-edge absorption"),
-             ("XES", "XES"+prefix+"FWHM_01", (528, 538), 3.5, (529, 537), "(d)  Oxygen K-edge emission")]
+             ("XES", "XES"+prefix+"FWHM_01", (528, 538), 3.5, (529, 537), "(c)  X-ray emission")]
     rows = []
     for j, (kind, name, xr, top, limits, desc) in enumerate(specs):
         frame = source(archive, name)
-        a = axes.flat[j]
+        a = [small[0], small[1], absorption, small[2]][j]
         title(a, desc)
         for i, col in enumerate([purple, green, (86, 180, 233)], 1):
             x, y = trace(frame, col, xr, (0, top), legend=(.36, .23), tol=8)
@@ -283,23 +371,44 @@ def profiles():
                 assert max(x[k] - x[k-1], x[k+1] - x[k]) < 1.1 * pitch
                 preedge.append([state, x[k], y[k], x[h], y[h], y[k]/y[h]])
                 zoom.plot(np.insert(x, gap, np.nan), np.insert(y, gap, np.nan), color=colors[i],
-                          ls="-" if i != 2 else (0, (3, 1.2)), lw=1.1)
+                          ls=(0, (3, 1.2)) if i == 3 else "-", lw=1.1)
             a.plot(np.insert(x, gap, np.nan), np.insert(y, gap, np.nan), color=colors[i],
-                   ls="-" if i != 2 else (0, (3, 1.2)), lw=1.23, label=state)
+                   ls=(0, (3, 1.2)) if i == 3 else "-", lw=1.23, label=state)
         a.set(xlim=limits, ylim=(0, top*.98),
               xlabel="Isotropic shielding (ppm)" if j < 2 else "Photon energy (eV)")
         if j == 0:
-            a.set_xticks([16, 19, 22, 25, 28])
+            a.set_xticks([18, 23, 28])
+        if j == 1:
+            a.set_xticks([210, 240, 270])
         if j == 2:
             a.set_xticks([546, 550, 554, 558, 562])
-    for a in axes[0]:
-        a.set_ylabel(r"Density (ppm$^{-1}$)")
-    for a in axes[1]:
-        a.set_ylabel("Intensity (a.u.)")
-    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="upper center", ncol=3, handlelength=2.4)
+        if j == 3:
+            a.set_xticks([530, 533, 536])
+    small[0].set_ylabel(r"Density (ppm$^{-1}$)")
+    small[2].set_ylabel("Intensity (a.u.)")
+    si.legend(*small[0].get_legend_handles_labels(), loc="upper center", ncol=3, handlelength=2.4)
+    absorption.set_ylabel("Intensity (a.u.)")
+    absorption.legend(loc="upper left", handlelength=1.5, columnspacing=.7, borderaxespad=.12,
+                      fontsize=7.1, handletextpad=.45)
+    title(area, "(d)  Pre-edge area, A minus S")
+    with (OUT / "preedge_cutoffs.csv").open() as stream:
+        rows_area = list(csv.DictReader(stream))
+    for width, color, ls in zip([.1, .5, .8], ["#087964", "#814393", "#4a5d71"],
+                                ["-", (0, (4, 1.6)), (0, (1.3, 1.2))]):
+        data = np.array([[float(r["upper_eV"]), float(r["A_minus_S_pp"])] for r in rows_area
+                         if float(r["fwhm_eV"]) == width])
+        area.plot(data[:, 0], data[:, 1], color=color, ls=ls, lw=1.7,
+                  label=f"{width:.1f} eV")
+    area.axvline(548.5, color="#949fa7", lw=.85, ls=":", zorder=0)
+    area.axhline(0, color="#435264", lw=.85)
+    area.set(xlim=(548.2, 548.8), ylim=(-.36, .012), xticks=[548.2, 548.5, 548.8],
+             yticks=[0, -.1, -.2, -.3], ylabel="Difference (percentage points)",
+             xlabel="Upper integration limit (eV)")
+    area.legend(loc="lower left", fontsize=7.2, handlelength=2.0, borderaxespad=.12)
     export("profiles_325K", "observable state coordinate ordinate", rows)
     export("preedge_325K", "state first_eV first_au main_eV main_au ratio", preedge)
-    save(fig, "profiles")
+    save(fig, "preedge")
+    save(si, "profiles")
 
 
 if __name__ == "__main__":
@@ -307,5 +416,6 @@ if __name__ == "__main__":
     transient()
     bond_projection()
     network()
+    survival_check()
     exchange()
     profiles()
