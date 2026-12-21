@@ -5,7 +5,9 @@ Analysis data and code for the Letter and its Supporting Information (SI).
 The comparison separates two effects in flexible SPC/Fw water. Changing **where**
 kinetic energy resides changes the relation between total kinetic energy and
 hydrogen-bond coordination. Switching the **preferred OH stretch** reverses the
-mode imbalance at nearly fixed total stretching energy.
+mode imbalance at nearly fixed total stretching energy. The early absolute
+imbalance subsides under sustained driving. The preferred mode still carries
+57–59% of the excess stretching kinetic energy above the 300 K reference.
 
 ## Reproduce the analysis
 
@@ -29,7 +31,8 @@ The scripts create CSV files and vector PDF components in `results/` (R)
 and `control_results/` (C). The maps in Fig. 2 use the original raster fields.
 For stacked figures, read the components in the order listed below, top to
 bottom. All energy entries use kJ per mole of water, except the O-O projection
-which is per mole of pairs. Fit times are in ps and shieldings are in ppm.
+which is per mole of pairs, and the separate bond-projection check in meV
+per degree of freedom. Fit times are in ps and shieldings are in ppm.
 
 ## What is reproducible
 
@@ -56,6 +59,8 @@ not new statistical estimates obtained from plot pixels.
 |---|---|---|
 | Fig. 1a,b and SI S1 | Two 10–25 ps projections in `inputs/power_spectrum_and_their_projection_temperature/`. The long filename suffixes were shortened. Each ordinate was calibrated separately. | C: `stretch_projection.pdf`, `stretch_projection.csv` |
 | Fig. 1c,d, Table S1, graphical abstract | Four energy tables in `inputs/mode_projection_KE/`. Means and confidence limits transcribed in `hotspot_analysis.py`. Kinetic scales use 2K/(fR). The graphic is a schematic. | R: `energy.pdf`, `kinetics.csv`, `kinetic_scales.csv`, `toc.pdf` |
+| Fig. 1e,f and SI S2 | Two `mode_projection_kinetic_energy_hotspot_*_method-2.png` plots in the same folder. Curves from the plots, mean markers from Table S1. | C: `mode_transient.pdf`, `mode_transient.csv`, `mode_windows.csv` |
+| SI velocity check | Three `inputs/mode_projection_KE/from_pdf_mode_ke_*.png` plots. Calibrate each vertical axis from ticks and read dashed averages. | C: `bond_projection.csv` |
 | Fig. 2a, Fig. S1 and SI S3 | `controls/05-21/` (400 K start, 3606/3677 cm^-1) and `controls/06-03/` (300 K start, 176 ps restart). Smoothed counts and separate autocorrelations. Only common visible columns contribute to matched lag bins. | C: `network.pdf`, `preparation.pdf`, `contact_counts.csv`, `pilot_acf_matched.csv`, `hot_start_acf.csv` |
 | Fig. 2b, Fig. S2, Table S2 | Four coordination plots in `inputs/mode_projection_KE/`. Six printed class fractions and a pooled remainder. D2A2 interval limits use calibrated end caps. The distance is half the sum of absolute class differences. | R: `coordination.csv`, `coordination.pdf`. C: `network.pdf` |
 | Fig. 2c–e and SI S5 | `inputs/HB_2D_density_difference_1x3.png`. Crops of the supplied density differences with their shared scale, not a reconstruction of individual distances. | C: `network.pdf` |
@@ -65,6 +70,28 @@ not new statistical estimates obtained from plot pixels.
 | Fig. 4 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
 | Fig. S5 and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics. The population-only bound also uses Table S2. It assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
 | Fig. S6, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv` |
+
+### Stretch selectivity under continuous driving
+
+Extract the median ordinate in each visible column of the two stretch
+curves and the bend. The frame spans 0–25 ps and 1–9 kJ/mol. Skip the
+frame edges, legend and ticks. Interpolate short gaps between visible
+columns, never extrapolate to the frame. The first common usable time
+is approximately 0.15 ps. For each window integrate the three traces by
+trapezoids over their observed time span and divide by that span. The
+preferred fraction is the ratio of two increments over the **mode-specific**
+300 K means: that of the preferred stretch to that of both stretches together.
+The early interval starts at 0.15, 0.20 or 0.25 ps and ends at 1 ps.
+The late interval starts at 5, 10 or 14 ps and ends at the last visible column.
+The nominal RGB tolerance per channel is 15, with checks at 5 and 35.
+These are graphical sensitivities, not independent samples. Neither a
+thermostat work integral nor a mode-to-mode energy flux is available.
+
+The separate bond-projection check uses the reduced mass and radial velocity
+of each OH or O-O pair, or the center-of-mass kinetic energy divided by three.
+All O-O neighbors within 3.5 Å enter that check. These projections are not
+additive contributions to Table S1. For the HOH bend use only the orthogonal
+decomposition, not an approximate moment of inertia about a fixed oxygen.
 
 ### Oxygen K-edge pre-edge
 

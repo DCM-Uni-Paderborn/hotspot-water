@@ -52,6 +52,104 @@ def projected_spectra():
     save(fig, "stretch_projection")
 
 
+def transient_curves(img, tolerance):
+    """Digitize the three vibrational components, excluding the legend and ticks."""
+    rgb, frame = img
+    assert tuple(frame) == (138, 1643, 41, 907)
+    left, right, top, bottom = map(int, frame)
+    x = np.arange(left + 9, right - 2)
+    y = np.arange(top, bottom)
+    time = 25 * (x - left) / (right - left)
+    energy = 1 + 8 * (bottom - y) / (bottom - top)
+    data = rgb[top:bottom, x].astype(np.int16)
+    curves = []
+    for color in [(229, 30, 16), (0, 0, 0), (0, 0, 255)]:
+        mask = np.max(np.abs(data - color), axis=2) <= tolerance
+        mask &= ((energy > 1.10) & (energy < 4.96))[:, None]
+        if color == (0, 0, 0):
+            ticks = np.abs(energy - energy.round()) < .021
+            mask &= ~(ticks[:, None] & ((x < left + 18) | (x > right - 18)))
+        visible = np.flatnonzero(mask.any(axis=0))
+        assert visible[0] == 0 and visible[-1] == len(x) - 1
+        assert np.diff(time[visible]).max() < .15
+        mid = np.array([np.median(energy[mask[:, j]]) for j in visible])
+        curves.append(np.interp(time, time[visible], mid))
+    return time, np.array(curves)
+
+
+def transient():
+    with (BASE / "results/kinetics.csv").open() as stream:
+        k = {(r["state"], r["group"]): float(r["kJ_per_mol"]) for r in csv.DictReader(stream)}
+    fig, axes = plt.subplots(1, 2, figsize=(6.55, 2.45))
+    fig.subplots_adjust(left=.085, right=.973, bottom=.21, top=.71, wspace=.23)
+    curves, means = [], []
+    for i, (state, name) in enumerate([("S", "symmetry"), ("A", "asymmetry")]):
+        img = source("mode_projection_KE", "kinetic_energy_hotspot_" + name + "_method-2")
+        for tol in (5, 35, 15):
+            t, energies = transient_curves(img, tol)
+            for start, stop in [(.15, 1), (.2, 1), (.25, 1), (1, 2), (2, 5),
+                                (5, 25), (10, 25), (14, 25)]:
+                # Exclude the frame itself. No extrapolation near 0 and 25 ps.
+                times = np.r_[max(start, t[0]), t[(t > start) & (t < stop)], min(stop, t[-1])]
+                s, a, b = [np.trapezoid(np.interp(times, t, e), times) / np.ptp(times)
+                           for e in energies]
+                excess = np.array([s - k["300 K", "symmetric"], a - k["300 K", "asymmetric"]])
+                means.append((state, tol, start, stop, s, a, b, (s-a) * (1-2*i),
+                              100 * excess[i] / excess.sum()))
+        curves.extend((state, *row) for row in zip(t, *energies))
+        ax = axes[i]
+        title(ax, ("(e)  S hotspot", "(f)  A hotspot")[i])
+        ax.axvspan(2.07, 2.51, color="#f0f3f6")
+        for e, label, mode, color, ls in zip(
+                energies, ["Symmetric stretch", "Asymmetric stretch", "HOH bend"],
+                ["symmetric", "asymmetric", "bend"], [colors[2], colors[3], colors[0]],
+                ["-", (0, (3, 1.4)), "-"]):
+            take = t <= 2
+            ax.plot(t[take], e[take], color=color, lw=1.5, ls=ls, label=label)
+            ax.plot([2.15, 2.43], [k[state, mode]]*2, lw=1.6, color=color, ls=ls)
+        ax.set(xlim=(0, 2.51), ylim=(1, 4.85), yticks=[1, 2, 3, 4], xlabel="Time (ps)")
+        ax.set_xticks([0, .5, 1, 1.5, 2, 2.29], ["0", "0.5", "1", "1.5", "2", "Mean"])
+    axes[0].set_ylabel(r"$K$ (kJ mol$^{-1}$)")
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="upper center", ncol=3, handlelength=2.4)
+    export("mode_transient", "state ps symmetric asymmetric bend", curves)
+    export("mode_windows", "state tolerance start_ps end_ps symmetric asymmetric bend "
+           "preferred_minus_other preferred_excess_percent", means)
+    save(fig, "mode_transient")
+
+
+def bond_projection():
+    """Read the dashed means in the separate reduced-mass projection plots."""
+    # Each tuple specifies the y axis column and the first and last labeled
+    # tick in meV. The left margin inside each panel is free of the trace.
+    panels = {
+        "325 K": ("per_dof_325K_equilibrium", [(159, 15.5, 13), (159, 15.5, 13), (1159, 15, 13)]),
+        "S": ("per_dof_hotspot_symmetry", [(181, 22.5, 19.5), (181, 13.75, 12.25),
+                                           (1189, 14.25, 12.75)]),
+        "A": ("hotspot_asymmetry_per_dof", [(181, 22, 19.5), (181, 13.75, 12.25),
+                                            (1174, 14, 12.8)]),
+    }
+    rows = []
+    for state, (name, axes) in panels.items():
+        file = BASE / "inputs/mode_projection_KE" / f"from_pdf_mode_ke_{name}.png"
+        img = np.asarray(Image.open(file).convert("RGB"), dtype=np.int16)
+        assert img.shape == (1500, 3000, 3)
+        for i, (x, upper, lower) in enumerate(axes):
+            y0, y1 = (10, 670) if i == 0 else (770, 1390)
+            margin = img[y0:y1, x-9:x-1]
+            ticks = np.flatnonzero((margin.max(axis=2) < 60).sum(axis=1) >= 5)
+            marks = np.split(ticks, np.flatnonzero(np.diff(ticks) > 1) + 1)
+            centers = np.array([group.mean() for group in marks])
+            assert len(centers) >= 5 and np.ptp(np.diff(centers)) < 3
+            rgb = img[y0:y1, x+3:x+32]
+            line = np.flatnonzero(((rgb[:, :, 2] - rgb[:, :, 0]) > 50).sum(axis=1) > 9)
+            assert len(line) == 4 and np.ptp(line) == 3
+            scale = (lower - upper) / (centers[-1] - centers[0])
+            mean = upper + scale * (line.mean() - centers[0])
+            rows.append((state, ("OH", "translation", "OO")[i], 0 if state == "325 K" else 5,
+                         25, mean, abs(scale)))
+    export("bond_projection", "state coordinate start_ps end_ps meV_per_dof meV_per_pixel", rows)
+
+
 def network():
     contacts = counts()
     with (BASE / "results/coordination.csv").open() as stream:
@@ -206,6 +304,8 @@ def profiles():
 
 if __name__ == "__main__":
     projected_spectra()
+    transient()
+    bond_projection()
     network()
     exchange()
     profiles()
