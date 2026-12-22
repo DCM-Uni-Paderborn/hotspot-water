@@ -53,6 +53,12 @@ scales = rows(results / "kinetic_scales.csv")
 np.testing.assert_allclose([float(r["total_K"]) for r in scales], [300.25, 325.09, 340.89, 340.01],
                            atol=.01)
 k = {(r["state"], r["group"]): float(r["kJ_per_mol"]) for r in rows(results / "kinetics.csv")}
+heating = rows(results / "heating.csv")
+assert [r["state"] for r in heating] == ["325 K", "S", "A"]
+for r, ratio in zip(heating, (1., 1.636, 1.601), strict=True):
+    delta = k[r["state"], "total"] - k["300 K", "total"]
+    np.testing.assert_allclose(float(r["delta_total_kJ_mol"]), delta)
+    np.testing.assert_allclose(float(r["relative_to_uniform_increment"]), ratio, atol=.0005)
 windows = rows(controls / "mode_windows.csv")
 assert len(windows) == 48
 for state, preferred, share, excess, early, late in [
@@ -180,6 +186,14 @@ for r in traces:
 
 pairs = rows(controls / "pair_kinetics.csv")
 bonded = {r["state"]: float(r["mean5_25"]) for r in pairs if r["contacts"] == "bonded"}
+reference = {(r["state"], int(r["reference_K"])): r
+             for r in rows(controls / "pair_reference.csv")}
+assert len(reference) == 6 and "300 K" not in bonded
+for state, temp, percent in [("325 K", 325, .5), ("S", 300, 3.), ("A", 300, 3.3)]:
+    record = reference[state, temp]
+    np.testing.assert_allclose(float(record["observed_kJ_mol"]), bonded[state])
+    np.testing.assert_allclose(float(record["canonical_kJ_mol"]), 8.314462618*temp/2000)
+    assert round(float(record["delta_pct"]), 1) == percent
 for drive in ("S", "A"):
     assert .945 < bonded[drive] / bonded["325 K"] < .95
 for category in ("bonded", "nonbonded"):

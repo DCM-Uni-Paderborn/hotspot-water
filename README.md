@@ -60,7 +60,7 @@ not new statistical estimates obtained from plot pixels.
 | Paper item | Inputs and treatment | Generated outputs |
 |---|---|---|
 | Fig. 1a–c and SI S1, S8 | Equilibrium (125–175 ps) and driven (10–25 ps) projections in `inputs/power_spectrum_and_their_projection_temperature/`. The long filename suffixes were shortened. Each ordinate was calibrated separately. | C: `stretch_projection.pdf`, `stretch_projection.csv`, `stretch_overlap.csv` |
-| Fig. 1d,e, Table S1, graphical abstract | Four energy tables in `inputs/mode_projection_KE/`. Means and confidence limits transcribed in `hotspot_analysis.py`. Kinetic scales use 2K/(fR). The graphic is a schematic. | R: `energy.pdf`, `kinetics.csv`, `kinetic_scales.csv`, `toc.pdf` |
+| Fig. 1d,e, Table S1, graphical abstract | Four energy tables in `inputs/mode_projection_KE/`. Means and confidence limits transcribed in `hotspot_analysis.py`. Kinetic scales use 2K/(fR). The graphic is a schematic. | R: `energy.pdf`, `kinetics.csv`, `heating.csv`, `kinetic_scales.csv`, `toc.pdf` |
 | Fig. 1f,g and SI S2 | Two `mode_projection_kinetic_energy_hotspot_*_method-2.png` plots in the same folder. Curves from the plots, mean markers from Table S1. | C: `mode_transient.pdf`, `mode_transient.csv`, `mode_windows.csv` |
 | SI velocity check | Three `inputs/mode_projection_KE/from_pdf_mode_ke_*.png` plots. Calibrate each vertical axis from ticks and read dashed averages. | C: `bond_projection.csv` |
 | Fig. 2a and SI S5 | `inputs/Configuration/intramolecular_H_O_distance_density.png` and the harmonic term in `reference/new_water_spc_fw_equilibrate.inp`. The curve marked equilibrium has no explicit temperature. | C: `network.pdf`, `oh_length.csv`, `oh_width.csv`, `oh_harmonic.csv` |
@@ -69,7 +69,7 @@ not new statistical estimates obtained from plot pixels.
 | Fig. 2c–e and SI S5 | `inputs/HB_2D_density_difference_1x3.png`. Crops of the supplied density differences with their shared scale, not a reconstruction of individual distances. | C: `network.pdf` |
 | Fig. 3a,b, Table S4, SI S5–S6 | `inputs/continuous_means.csv` contains the four remaining-time means and marginal 95% limits, plus the three available formation means. `inputs/geometry_extrema.csv` contains extrema of joint density differences. Both are numerical transcriptions of the four-condition comparison. | C: `exchange.pdf`, `background_check.csv` |
 | Fig. S3, Tables S3 and S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `survival_shape.pdf`, `restricted_means.csv`, `survival_tail.csv`. C: `survival_trace.csv` |
-| Fig. 3c, Fig. S4 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
+| Fig. 3c, Fig. S4 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_reference.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
 | Fig. S5 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
 | Fig. 4a,b and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics, the three proton tensor means and retained site counts. The population-only bound uses Table S2 and assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
 | Fig. 4c, Fig. S6 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `preedge.pdf`, `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
@@ -96,6 +96,13 @@ The late interval starts at 5, 10 or 14 ps and ends at the last visible column.
 The nominal RGB tolerance per channel is 15, with checks at 5 and 35.
 These are graphical sensitivities, not independent samples. Neither a
 thermostat work integral nor a mode-to-mode energy flux is available.
+
+The heating ratio divides each total kinetic-energy increment over 300 K
+by the corresponding 325 K increment. It is not a ratio of total energies.
+For the O-O radial comparison, the dashed line in Fig. 3c is the classical
+canonical expectation RT/2 for instantaneous geometry selection. The two
+reference temperatures in `pair_reference.csv` are analytic benchmarks.
+There is no measured 300 K oxygen-pair trace in these inputs.
 
 The separate bond-projection check uses the reduced mass and radial velocity
 of each OH or O-O pair, or the center-of-mass kinetic energy divided by three.

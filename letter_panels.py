@@ -361,11 +361,18 @@ def exchange():
     title(a, "(c)  Bonded O···O motion")
     with (OUT / "pair_kinetics.csv").open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["contacts"] == "bonded"]
+    # Geometric selection alone preserves the canonical relative-velocity variance.
+    gas_constant = .00831446261815324
+    equilibrium = {t: gas_constant*t/2 for t in (300, 325)}
+    export("pair_reference", "state observed_kJ_mol reference_K canonical_kJ_mol delta_pct",
+           [(r["state"], float(r["mean5_25"]), t, v, 100*(float(r["mean5_25"])/v-1))
+            for r in rows for t, v in equilibrium.items()])
+    a.axhline(equilibrium[300], color="#535b60", ls="--", lw=.9, zorder=1)
     for i, row in enumerate(rows, 1):
         a.plot(np.arange(6, 25, 2), [float(row[f"from_{j}_ps"]) for j in range(5, 25, 2)],
                marker=marks[i], markersize=4, color=colors[i], ls=styles[i], lw=1.3,
                label=row["state"])
-    a.set(xlim=(5, 25), ylim=(1.24, 1.4), xticks=[5, 10, 15, 20, 25],
+    a.set(xlim=(5, 25), ylim=(1.23, 1.4), xticks=[5, 10, 15, 20, 25],
           yticks=[1.24, 1.28, 1.32, 1.36, 1.4], xlabel="Time (ps)",
           ylabel=r"$K_{\rm OO}$ (kJ mol$^{-1}$)")
     a.legend(loc="upper center", ncol=3, fontsize=7, borderaxespad=.12,

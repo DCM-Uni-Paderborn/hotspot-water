@@ -160,6 +160,10 @@ upper = tv[0] + np.minimum(p[0, -1], p[:, -1])
 table("kinetics", ["state", "group", "kJ_per_mol", "low95", "high95"],
       ([s, g, energy[i, j], *interval[i, j]] for i, s in enumerate(states)
        for j, g in enumerate(groups)))
+table("heating", ["state", "delta_total_kJ_mol", "relative_to_uniform_increment",
+                  "delta_stretch_kJ_mol", "delta_other_kJ_mol"],
+      ([s, row[6], row[6] / excess[0, 6], row[5], row[6] - row[5]]
+       for s, row in zip(states[1:], excess, strict=True)))
 table("coordination", ["state", *labels, "pooled_other", "approx_D2A2_low95",
                        "approx_D2A2_high95", "TV_vs_300", "TV_vs_325"],
       ([s, *p[i], *bounds[i], *tv[i, :2]] for i, s in enumerate(states)))
