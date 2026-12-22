@@ -298,32 +298,78 @@ def network():
 
 
 def exchange():
-    fig, (a, b) = plt.subplots(1, 2, figsize=(6.55, 2.54))
-    fig.subplots_adjust(left=.095, right=.972, bottom=.213, top=.827, wspace=.37)
-    title(a, "(c)  Motion along bonded O···O pairs")
+    with (BASE / "inputs/continuous_means.csv").open() as stream:
+        lifetimes = list(csv.DictReader(stream))
+    with (BASE / "inputs/geometry_extrema.csv").open() as stream:
+        extrema = list(csv.DictReader(stream))
+    with (OUT / "survival_trace.csv").open() as stream:
+        trace = next(r for r in csv.DictReader(stream) if r["origin"] == "newly_formed"
+                     and float(r["from_ps"]) == .125 and float(r["to_ps"]) == 2.5
+                     and float(r["tolerance"]) == 2)
+    names = [r["state"] for r in lifetimes]
+    assert names == ["300 K", "325 K", "S", "A"]
+    times = np.array([[float(r[k]) for k in ("existing_ps", "low95_ps", "high95_ps")]
+                      for r in lifetimes]) * 1000
+    means = times[:, 0]
+    density = {(r["first"], r["second"]): float(r["max_abs"]) for r in extrema}
+    formed = {r["state"]: 1000*float(r["formed_ps"]) for r in lifetimes if r["formed_ps"]}
+    # Separate tabulations. The plotted partial integral is a lower bound on
+    # the full integral of that curve, not a rescaling of the reported means.
+    diagnostics = []
+    for i, state in enumerate(names):
+        area = trace.get({"A": "A_fs", "325 K": "eq325_fs"}.get(state), "")
+        ratio = density[state, "300 K"]/density[state, "325 K"] if i >= 2 else ""
+        formation = 100*(formed[state]/formed["325 K"]-1) if i else ""
+        diagnostics.append([state, means[i]-means[0], 100*(means[i]/means[0]-1),
+                            100*(means[i]/means[1]-1), ratio, formation, area,
+                            float(area)-formed[state] if area else ""])
+    export("background_check", "state existing_delta300_fs existing_delta300_pct "
+           "existing_delta325_pct geometry_ratio formed_delta325_pct "
+           "curve_partial_fs partial_minus_formed_fs", diagnostics)
+
+    fig = plt.figure(figsize=(6.55, 5.17))
+    top = fig.add_axes([.102, .613, .592, .298])
+    title(top, "(a)  Bonds present at the time origin")
+    top.grid(False)
+    top.grid(axis="x", lw=.65, color="#e2e8eb")
+    top.set(xlim=(424, 654), ylim=(-.54, 3.54), xticks=[440, 480, 520, 560, 600, 640],
+            xlabel="Mean remaining time (fs)")
+    top.set_yticks([3, 2, 1, 0], names)
+    top.axvline(means[0], color=colors[0], lw=.9, ls=":", zorder=1)
+    top.text(1.05, 1.075, "Mean [95% interval] (fs)", transform=top.transAxes,
+             fontsize=8.1, weight="bold")
+    for i, (mean, low, high) in enumerate(times):
+        top.errorbar(mean, 3-i, xerr=[[mean-low], [high-mean]], capsize=3,
+                     color=colors[i], marker=marks[i], markersize=4, lw=1.4)
+        top.text(1.05, 3-i, f"{mean:.1f}  [{low:.1f}, {high:.1f}]",
+                 transform=top.get_yaxis_transform(), va="center", color=colors[i])
+
+    b = fig.add_axes([.102, .11, .355, .298])
+    title(b, "(b)  Contact geometry")
+    b.grid(False)
+    b.grid(axis="x", lw=.65, color="#e2e8eb")
+    for j, ((one, two), value) in enumerate(density.items()):
+        color = "#6b5488" if two == "A" else colors[names.index(one)]
+        b.hlines(4-j, 0, 1000*value, lw=2, color=color)
+        b.plot(1000*value, 4-j, marker=marks[names.index(one)] if j else "o",
+               markersize=4.2, color=color)
+    b.set(xlim=(0, 12.5), ylim=(-.55, 4.55), xticks=[0, 3, 6, 9, 12],
+          xlabel=r"Max. $|\Delta p|$ ($10^{-3}$ Å$^{-1}$ deg$^{-1}$)")
+    b.set_yticks(range(4, -1, -1), [f"{s} − {ref}" for s, ref in density], fontsize=7.6)
+
+    a = fig.add_axes([.597, .11, .37, .298])
+    title(a, "(c)  Bonded O···O motion")
     with (OUT / "pair_kinetics.csv").open() as stream:
         rows = [r for r in csv.DictReader(stream) if r["contacts"] == "bonded"]
     for i, row in enumerate(rows, 1):
         a.plot(np.arange(6, 25, 2), [float(row[f"from_{j}_ps"]) for j in range(5, 25, 2)],
-               marker=marks[i], markersize=4, color=colors[i], ls=styles[i], lw=1.3)
+               marker=marks[i], markersize=4, color=colors[i], ls=styles[i], lw=1.3,
+               label=row["state"])
     a.set(xlim=(5, 25), ylim=(1.24, 1.4), xticks=[5, 10, 15, 20, 25],
           yticks=[1.24, 1.28, 1.32, 1.36, 1.4], xlabel="Time (ps)",
           ylabel=r"$K_{\rm OO}$ (kJ mol$^{-1}$)")
-    title(b, "(d)  Extra lifetime vs 325 K")
-    with (BASE / "results/restricted_means.csv").open() as stream:
-        gains = list(csv.DictReader(stream))
-    cutoffs = [.1, .5, 1., 1.5, 2.5, np.inf]
-    x = np.arange(len(cutoffs))
-    b.axhline(0, color="#647485", lw=.85)
-    for i, state in enumerate(["S", "A"], 2):
-        data = [r for r in gains if r["drive"] == state and float(r["cutoff_ps"]) in cutoffs]
-        assert [float(r["cutoff_ps"]) for r in data] == cutoffs
-        b.bar(x + (i-2.5)*.37, [float(r["gain_fs"]) for r in data],
-              width=.32, color=colors[i], label=state)
-    b.legend(loc="upper left", handlelength=1, ncol=2, columnspacing=.9, fontsize=8)
-    b.set(ylim=(-3, 46), yticks=range(0, 41, 10), xlabel="Integration limit (ps)",
-          ylabel="Mean lifetime difference (fs)")
-    b.set_xticks(x, ["0.1", "0.5", "1", "1.5", "2.5", r"$\infty$"])
+    a.legend(loc="upper center", ncol=3, fontsize=7, borderaxespad=.12,
+             columnspacing=.9, handlelength=1.45, handletextpad=.45)
     save(fig, "exchange")
 
 

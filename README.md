@@ -39,10 +39,12 @@ per degree of freedom. Fit times are in ps and shieldings are in ppm.
 The starting point is the supplied numerical summaries, fitted parameters
 and plotted traces. The code reproduces the postprocessing, not the underlying
 atomistic simulations, electronic-structure calculations, trajectory resampling
-or fits to individual bond histories. There are no matching 300 K survival fits,
-joint geometry map, pair-velocity traces or pair interaction energies here.
-The 22% increase refers to **newly formed bonds relative to 325 K**. It is not
-evidence of a larger binding energy or a measured increase over 300 K.
+or fits to individual bond histories. At 300 K the mean remaining time
+of existing hydrogen bonds is available. The increases under S and A
+are 7.7 and 17.7 fs (1.25% and 2.86%). These are differences between
+means, not binding energies. The 300 K formation lifetime, full survival
+curves, pair-velocity traces and pair interaction energies are unavailable.
+Only extrema, not joint density grids, are available for the 300 K comparisons.
 
 S and A refer to predominantly symmetric and predominantly asymmetric driving,
 not pure normal modes. For the ensemble study the centers are 3592 and
@@ -65,7 +67,8 @@ not new statistical estimates obtained from plot pixels.
 | Fig. S1 and SI S3 | `controls/05-21/` (400 K start, 3606/3677 cm^-1) and `controls/06-03/` (300 K start, 176 ps restart). Smoothed counts and separate autocorrelations. Only common visible columns contribute to matched lag bins. | C: `preparation.pdf`, `contact_counts.csv`, `pilot_acf_matched.csv`, `hot_start_acf.csv` |
 | Fig. 2b, Fig. S2, Table S2 | Four coordination plots in `inputs/mode_projection_KE/`. Six printed class fractions and a pooled remainder. D2A2 interval limits use calibrated end caps. The distance is half the sum of absolute class differences. | R: `coordination.csv`, `coordination.pdf`. C: `network.pdf` |
 | Fig. 2c–e and SI S5 | `inputs/HB_2D_density_difference_1x3.png`. Crops of the supplied density differences with their shared scale, not a reconstruction of individual distances. | C: `network.pdf` |
-| Fig. 3a,b,d, Fig. S3, Tables S3–S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `survival_shape.pdf`, `restricted_means.csv`, `survival_tail.csv`. C: `exchange.pdf`, `survival_trace.csv` |
+| Fig. 3a,b, Table S4, SI S5–S6 | `inputs/continuous_means.csv` contains the four remaining-time means and marginal 95% limits, plus the three available formation means. `inputs/geometry_extrema.csv` contains extrema of joint density differences. Both are numerical transcriptions of the four-condition comparison. | C: `exchange.pdf`, `background_check.csv` |
+| Fig. S3, Tables S3 and S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `survival_shape.pdf`, `restricted_means.csv`, `survival_tail.csv`. C: `survival_trace.csv` |
 | Fig. 3c, Fig. S4 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
 | Fig. S5 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
 | Fig. 4a,b and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics, the three proton tensor means and retained site counts. The population-only bound uses Table S2 and assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
@@ -121,10 +124,22 @@ tolerances (0, 2, 5), splitting at 0.5 ps. S is hidden behind A for
 new bonds. The test compares the fits and their source curves over the
 same interval, without estimating uncertainties from pixels.
 
+Do not pool the continuous means and the three-condition fit integrals.
+The formation means in the four-condition series differ from 325 K by
+6.5% and 18.8%. Even the partial integrals of the plotted curves over
+0.125–2.5 ps exceed the corresponding tabulated full means for A and
+325 K. A change to extrapolation alone cannot explain this. The 22%
+increase and tail analysis apply **only to the three-condition fits**.
+The estimator, time origins and frame selections need reconciliation.
+The supplied marginal intervals are not intervals for paired differences.
+The geometry ratio divides the largest absolute density contrast against
+300 K by the corresponding contrast against 325 K for the same drive.
+The extrema are a separate reduction from the maps used in Fig. 2.
+
 For a uniform time stretch, multiply both time constants of the 325 K fit
 by the ratio of integrated formation lifetimes (drive divided by 325 K).
 Compare the prediction at 0.1 ps with the original driven fits.
-Figure S3 compares the difference from 325 K as a function of time and
+Figure S3c,d compares the difference from 325 K as a function of time and
 the area of this difference above each cutoff, for the fits and the
 uniformly rescaled curves. The latter have the same integrated lifetime
 as the corresponding driven fits by construction.
@@ -165,8 +180,8 @@ at tolerance 18). The envelope measures digitization sensitivity only.
 
 For each exponential with weight w and time constant tau, integrate the survival
 function through T as w tau [1 - exp(-T/tau)]. Subtract the 325 K integral
-from the driven integral. Figure 3d uses rounded fit coefficients throughout,
-including at infinity. Tables S4 and Fig. 3a,b retain the reported full means.
+from the driven integral. Figure S3c,d uses rounded fit coefficients throughout,
+including at infinity. Table S5 and Fig. S3a,b retain the reported fit means.
 Tiny last-digit differences are expected. The rounding envelope evaluates all
 corners of the printed coefficient intervals. It does not quantify fit error.
 

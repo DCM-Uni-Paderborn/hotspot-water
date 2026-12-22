@@ -121,6 +121,31 @@ for drive, fit in zip(["S", "A"], fits[1:]):
     assert 41.9 < float(full["gain_fs"]) < 42.4
 
 traces = rows(controls / "survival_trace.csv")
+summary = rows(Path("inputs/continuous_means.csv"))
+assert [r["state"] for r in summary] == ["300 K", "325 K", "S", "A"]
+assert not summary[0]["formed_ps"]
+for r in summary:
+    assert float(r["low95_ps"]) < float(r["existing_ps"]) < float(r["high95_ps"])
+geometry = rows(Path("inputs/geometry_extrema.csv"))
+assert [(r["first"], r["second"]) for r in geometry] == [
+    ("S", "A"), ("S", "300 K"), ("A", "300 K"), ("S", "325 K"), ("A", "325 K")]
+for r in geometry:
+    assert float(r["max_abs"]) == max(-float(r["minimum"]), float(r["maximum"]))
+background = rows(controls / "background_check.csv")
+assert [r["state"] for r in background] == [r["state"] for r in summary]
+for field, expected in [("existing_delta300_fs", [7.706, 17.684]),
+                        ("existing_delta300_pct", [1.248, 2.863]),
+                        ("existing_delta325_pct", [40.924, 43.172]),
+                        ("formed_delta325_pct", [6.513, 18.811]),
+                        ("geometry_ratio", [.169, .132])]:
+    np.testing.assert_allclose([float(r[field]) for r in background[2:]], expected, atol=.0005)
+# A nonnegative survival curve cannot yield these smaller means by
+# extrapolating its tail differently. Test all three extraction tolerances.
+for i, key, margin in [(1, "eq325_fs", 15), (3, "A_fs", 34)]:
+    direct = [float(r[key]) for r in traces if r["origin"] == "newly_formed"
+              and float(r["from_ps"]) == .125 and float(r["to_ps"]) == 2.5]
+    assert len(direct) == 3 and min(direct) - 1000*float(summary[i]["formed_ps"]) > margin
+    assert float(background[i]["partial_minus_formed_fs"]) > margin
 tails = rows(results / "survival_tail.csv")
 assert len(tails) == len(fits)
 for fit, tail in zip(fits, tails):
@@ -222,5 +247,5 @@ for kind, limit in [("XAS", 1.), ("XES", .15)]:
     changes = [abs(float(r["delta_pp"])) for r in resolution if r["signal"] == kind]
     assert len(changes) == 12 and max(changes) < limit
 print("Verified 16 graphical components, spectral overlap, OH widths, time windows, bond projections,")
-print("coordination contrasts, survival integrals,")
+print("coordination contrasts, 300 K comparisons, distinct survival summaries,")
 print("oxygen motion, librational sensitivity, shielding bound, pre-edge and spectral windows.")
