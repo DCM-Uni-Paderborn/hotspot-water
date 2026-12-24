@@ -9,6 +9,7 @@ all:
 	$(PYTHON) water_controls.py
 	$(PYTHON) letter_figures.py
 	$(PYTHON) letter_panels.py
+	$(PYTHON) existing_survival.py
 	$(PYTHON) verify.py
 
 verify:

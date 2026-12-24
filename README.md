@@ -21,7 +21,8 @@ make PYTHON=.venv/bin/python
 
 Tested with Python 3.14.6. For systems without Make, run
 `hotspot_analysis.py`, `water_controls.py`, `letter_figures.py`,
-`letter_panels.py` and `verify.py` in that order using the same interpreter.
+`letter_panels.py`, `existing_survival.py` and `verify.py` in that order using
+the same interpreter.
 The analysis reads local files only. No CP2K run or external data download is
 needed for the reported postprocessing. Unmodified image dimensions and colors
 matter for the digitization. Check the source files with
@@ -42,8 +43,10 @@ atomistic simulations, electronic-structure calculations, trajectory resampling
 or fits to individual bond histories. At 300 K the mean remaining time
 of existing hydrogen bonds is available. The increases under S and A
 are 7.7 and 17.7 fs (1.25% and 2.86%). These are differences between
-means, not binding energies. The 300 K formation lifetime, full survival
-curves, pair-velocity traces and pair interaction energies are unavailable.
+means, not binding energies. The four-condition plot resolves the survival
+of existing bonds between 0.5 and 3 ps. The 300 K formation lifetime,
+per-trajectory survival curves, pair-velocity traces and pair interaction
+energies are unavailable.
 Only extrema, not joint density grids, are available for the 300 K comparisons.
 
 S and A refer to predominantly symmetric and predominantly asymmetric driving,
@@ -69,11 +72,12 @@ not new statistical estimates obtained from plot pixels.
 | Fig. 2c–e and SI S5 | `inputs/HB_2D_density_difference_1x3.png`. Crops of the supplied density differences with their shared scale, not a reconstruction of individual distances. | C: `network.pdf` |
 | Fig. 3a,b, Table S4, SI S5–S6 | `inputs/continuous_means.csv` contains the four remaining-time means and marginal 95% limits, plus the three available formation means. `inputs/geometry_extrema.csv` contains extrema of joint density differences. Both are numerical transcriptions of the four-condition comparison. | C: `exchange.pdf`, `background_check.csv` |
 | Fig. S3, Tables S3 and S5 | `inputs/ensemble_statistics.csv` contains trajectory-wide counts, the corresponding D2A2 estimates, and fit parameters. `inputs/Configuration/` contains the two source survival plots. The earlier counts are kept separate from Table S2. | R: `network.csv`, `persistence.pdf`, `survival_shape.pdf`, `restricted_means.csv`, `survival_tail.csv`. C: `survival_trace.csv` |
-| Fig. 3c, Fig. S4 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_reference.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
-| Fig. S5 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
+| Fig. S4 and SI S6 | Four-condition enlarged survival plot for existing bonds (`inputs/existing_survival_5-25ps.png`), with time stretches from `inputs/continuous_means.csv`. | C: `existing_survival.pdf`, `existing_delays.csv`, `existing_tail.csv` |
+| Fig. 3c, Fig. S5 and Table S6 | Three O-O projections in `inputs/mode_projection_KE/`. Averages of visible traces, checked across color tolerances and averaging windows. The stretch-window check uses the multi-window plot in `controls/06-29/`. | C: `exchange.pdf`, `pair_motion.pdf`, `pair_kinetics.csv`, `pair_reference.csv`, `pair_sensitivity.csv`, `stretch_windows.csv` |
+| Fig. S6 and Table S7 | Seven paired correlation and libration plots in `controls/06-29/`. Compare variable and common lag ranges and two integration bands. | C: `libration.pdf`, `libration_pairs.csv` |
 | Fig. 4a,b and Tables S8–S10 | `inputs/site_statistics.csv` gives unconvolved site statistics, the three proton tensor means and retained site counts. The population-only bound uses Table S2 and assumes representative class weights in the smaller shielding samples. The rounding allowance is not a sampling interval. | R: `shielding.pdf`, `isotropic_widths.csv`, `shielding.csv`, `shielding_bounds.csv` |
-| Fig. 4c, Fig. S6 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `preedge.pdf`, `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
-| Fig. 4d, Fig. S7, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `preedge.pdf`, `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv`, `preedge_cutoffs.csv`, `preedge_bands.csv` |
+| Fig. 4c, Fig. S7 and SI S11 | Four broadened profiles in `inputs/XAS_XES_NMR_with_different_FWHM/` with an explicit 325 K reference. Gaps wider than three columns are not bridged. | C: `preedge.pdf`, `profiles.pdf`, `profiles_325K.csv`, `preedge_325K.csv` |
+| Fig. 4d, Fig. S8, Tables S11–S12 and SI S11–S12 | `controls/08-30/` and `controls/08-31/` provide atomic kinetic traces and separate auxiliary spectra. Normalize each spectrum to unit area before comparing windows. The auxiliary control must not be substituted for the explicit 325 K reference. | C: `preedge.pdf`, `spectroscopy.pdf`, `atomic_temperature.csv`, `*_profiles.csv`, `spectral_windows.csv`, `spectral_resolution.csv`, `preedge_auxiliary.csv`, `preedge_cutoffs.csv`, `preedge_bands.csv` |
 
 ### Stretch selectivity under continuous driving
 
@@ -125,7 +129,31 @@ both readings independently over tolerances 0, 1, 2 and offsets of
 −0.5, 0, +0.5 pixel gives 81 combinations. This is the covalent bond
 term, not a hydrogen-bond energy.
 
-Integrate the visible A and 325 K survival curves from 0.125 to 2.5 ps
+**Existing bonds, four conditions (Fig. S4).** The supplied 5–25 ps comparison
+is a plot of remaining times, not episodes followed from formation.
+`existing_survival.py` uses the zoom at its original 1920 × 1026 resolution.
+Calibrate columns 202–1643 to 0.5–3 ps and rows 903–41 to survival 0–0.45.
+Exclude the axes and legend. Identify S by darkness and A, 300 K and 325 K
+by the excess of red, blue and green over the other two channels.
+Average selected rows in each column. Interpolate gaps under 25 fs.
+Only Fig. S4b averages differences in 50 fs bins.
+
+For each survival fraction p, interpolate the first downward crossing
+on the unsmoothed line centers. Compare the time t for S or A to the
+300 K crossing t0. The delay is 100(t/t0 − 1) percent. A uniform stretch
+with factor r (ratio of unrounded mean remaining times in Table S4)
+predicts 100(r − 1) percent for every p. The residual is t − r t0.
+For each trace use contrast thresholds 120 (nominal), 60 and 180
+and vertical offsets 0 (nominal) and ±0.5 pixel. The range over all
+9 × 9 pairings measures readout sensitivity only. At 5% survival the
+residual is about 5 fs for S (range includes zero) and 14 fs for A
+(range above zero). These are not tests of statistical significance.
+For the conditional remaining time, integrate the nominal survival curve
+from 1 to 2.5 ps on a 1 fs grid by trapezoids and divide by survival at 1 ps.
+No extrapolation or three-condition fit enters this calculation.
+
+**Three-condition comparison (Fig. S3).** Integrate the visible A and 325 K
+survival curves from 0.125 to 2.5 ps
 by trapezoids in each curve's native coordinates. Check three color
 tolerances (0, 2, 5), splitting at 0.5 ps. S is hidden behind A for
 new bonds. The test compares the fits and their source curves over the
@@ -136,7 +164,7 @@ The formation means in the four-condition series differ from 325 K by
 6.5% and 18.8%. Even the partial integrals of the plotted curves over
 0.125–2.5 ps exceed the corresponding tabulated full means for A and
 325 K. A change to extrapolation alone cannot explain this. The 22%
-increase and tail analysis apply **only to the three-condition fits**.
+increase and the formation-tail analysis apply **only to the three-condition fits**.
 The estimator, time origins and frame selections need reconciliation.
 The supplied marginal intervals are not intervals for paired differences.
 The geometry ratio divides the largest absolute density contrast against
@@ -194,7 +222,8 @@ corners of the printed coefficient intervals. It does not quantify fit error.
 
 `make verify` rechecks the generated results, independently integrates the
 survival curves by quadrature and verifies the tail decomposition, the
-residual-life check, all ten O-O time bins, the librational correlations,
+residual-life check, the four-condition delays and restricted remaining
+times, all ten O-O time bins, the librational correlations,
 the shielding bound, the sum of the three spectral areas and the effects
 of spectral broadening.
 

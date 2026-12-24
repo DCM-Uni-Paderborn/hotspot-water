@@ -15,7 +15,7 @@ def rows(path):
 
 for folder, figures in [(results, "energy coordination persistence survival_shape shielding toc"),
                         (controls, "stretch_projection mode_transient network exchange profiles preedge preparation "
-                                   "pair_motion libration spectroscopy")]:
+                                   "existing_survival pair_motion libration spectroscopy")]:
     for figure in figures.split():
         pdf = folder / (figure + ".pdf")
         assert pdf.read_bytes().startswith(b"%PDF-") and pdf.stat().st_size > 3000, pdf
@@ -132,6 +132,30 @@ assert [r["state"] for r in summary] == ["300 K", "325 K", "S", "A"]
 assert not summary[0]["formed_ps"]
 for r in summary:
     assert float(r["low95_ps"]) < float(r["existing_ps"]) < float(r["high95_ps"])
+
+delays = rows(controls / "existing_delays.csv")
+assert len(delays) == 10
+for source, expected in zip(summary[2:], [[.8, .9, 1.2, 1.5, 1.7], [2.2, 2.5, 3.0, 3.5, 3.9]]):
+    observed = [r for r in delays if r["state"] == source["state"]]
+    assert [float(r["survival_pct"]) for r in observed] == [30, 20, 10, 5, 2.5]
+    assert [round(float(r["delay_pct"]), 1) for r in observed] == expected
+    scale = float(source["existing_ps"]) / float(summary[0]["existing_ps"])
+    for r in observed:
+        ref, driven = float(r["ref_ps"]), float(r["driven_ps"])
+        np.testing.assert_allclose(float(r["delay_pct"]), 100*(driven/ref-1), atol=2e-5)
+        np.testing.assert_allclose(float(r["residual_fs"]), 1000*(driven-scale*ref), atol=.0002)
+        assert float(r["low_pct"]) <= float(r["delay_pct"]) <= float(r["high_pct"])
+        assert float(r["low_fs"]) <= float(r["residual_fs"]) <= float(r["high_fs"])
+    five = observed[3]
+    assert round(float(five["delay_fs"])) == (31 if source["state"] == "S" else 75)
+    assert (float(five["low_fs"]) < 0 < float(five["high_fs"])) == (source["state"] == "S")
+tails = rows(controls / "existing_tail.csv")
+assert [r["state"] for r in tails] == [r["state"] for r in summary]
+assert [round(float(r["conditional_fs"])) for r in tails] == [666, 526, 674, 684]
+for r in tails:
+    np.testing.assert_allclose(float(r["conditional_fs"])*float(r["survival_1ps"]),
+                               float(r["area_fs"]), atol=.00005)
+
 geometry = rows(Path("inputs/geometry_extrema.csv"))
 assert [(r["first"], r["second"]) for r in geometry] == [
     ("S", "A"), ("S", "300 K"), ("A", "300 K"), ("S", "325 K"), ("A", "325 K")]
@@ -260,6 +284,6 @@ np.testing.assert_allclose(emission, [33.47, 33.38, 33.33], atol=.005)
 for kind, limit in [("XAS", 1.), ("XES", .15)]:
     changes = [abs(float(r["delta_pp"])) for r in resolution if r["signal"] == kind]
     assert len(changes) == 12 and max(changes) < limit
-print("Verified 16 graphical components, spectral overlap, OH widths, time windows, bond projections,")
+print("Verified 17 graphical components, survival delays, spectral overlap, OH widths, time windows, bond projections,")
 print("coordination contrasts, 300 K comparisons, distinct survival summaries,")
 print("oxygen motion, librational sensitivity, shielding bound, pre-edge and spectral windows.")
